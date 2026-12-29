@@ -150,12 +150,12 @@ Share previews use the production domain automatically on Vercel. Elsewhere, set
 Supabase pauses free projects after about a week with little database activity. The
 [Supabase keep-alive](.github/workflows/supabase-keepalive.yml) workflow runs a tiny read query
 every Monday and Thursday, so that never happens. It needs two repository secrets (**Settings →
-Secrets and variables → Actions**), with the same values as the site's public settings:
+Secrets and variables → Actions**), with the same names and values as the Vercel variables:
 
 | Secret | Value |
 |---|---|
-| `SUPABASE_URL` | The project URL, `https://<project-ref>.supabase.co` |
-| `SUPABASE_ANON_KEY` | The **anon** key (never the `service_role` key) |
+| `NEXT_PUBLIC_SUPABASE_URL` | The project URL, `https://<project-ref>.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | The **anon** key (never the `service_role` key) |
 
 The query returns no rows: row-level security only lets players read their own results. To check
 it works, open **Actions → Supabase keep-alive → Run workflow**.
