@@ -16,7 +16,7 @@ import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
 import { isStringArray, loadDailyProgress, saveDailyProgress } from '@/lib/game/dailyProgress'
 import {
-  DAILY_DIFFICULTY,
+  dailyDifficulty,
   DIFFICULTIES,
   dailyPuzzle,
   generatePuzzle,
@@ -89,13 +89,15 @@ function readBestTimes(): Record<string, number> {
   }
 }
 
-/** Best times are kept per difficulty, plus one for the daily. */
-function bestTimeKey(mode: GameMode, difficulty: Difficulty): string {
-  return mode === 'daily' ? 'daily' : difficulty
+/** Best times are kept per difficulty, separately for the daily and for practice. */
+function bestTimeKey(mode: GameMode, difficulty: Difficulty, day: number): string {
+  return mode === 'daily' ? `daily-${dailyDifficulty(day)}` : difficulty
 }
 
 function getBestTime(key: string): number | null {
-  return readBestTimes()[key] ?? null
+  const times = readBestTimes()
+  // Before the daily rotated, it was always Medium and its best was stored as 'daily'.
+  return times[key] ?? (key === 'daily-medium' ? times.daily : undefined) ?? null
 }
 
 function maybeUpdateBestTime(key: string, seconds: number): number {
@@ -177,15 +179,15 @@ function WordSearch() {
   const [confettiId, setConfettiId] = useState<number | null>(null)
   const { message: spoken, announce } = useAnnouncer()
   const [elapsed, setElapsed] = useState(initial.elapsed)
-  const [bestTime, setBestTime] = useState<number | null>(() => getBestTime(bestTimeKey('daily', difficulty)))
+  const [bestTime, setBestTime] = useState<number | null>(() => getBestTime(bestTimeKey('daily', difficulty, day)))
 
-  const level = mode === 'daily' ? DAILY_DIFFICULTY : difficulty
+  const level = mode === 'daily' ? dailyDifficulty(day) : difficulty
   const size = puzzle.size
 
   function startPuzzle(next: Puzzle, nextMode: GameMode, nextDifficulty: Difficulty, progress = NO_PROGRESS) {
     closeStats()
     setPuzzle(next)
-    setBestTime(getBestTime(bestTimeKey(nextMode, nextDifficulty)))
+    setBestTime(getBestTime(bestTimeKey(nextMode, nextDifficulty, day)))
     setStart(null)
     setDragEnd(null)
     setDragging(false)
@@ -274,11 +276,11 @@ function WordSearch() {
           details: { theme: puzzle.theme, difficulty: level, pack: mode === 'daily' ? 'classic' : pack },
         })
         showStats(2000)
-        setBestTime(maybeUpdateBestTime(bestTimeKey(mode, difficulty), elapsed))
+        setBestTime(maybeUpdateBestTime(bestTimeKey(mode, difficulty, day), elapsed))
         setConfettiId(Date.now())
       }
     },
-    [puzzle, foundWords, mode, elapsed, showStats, level, difficulty, pack, announce]
+    [puzzle, foundWords, mode, elapsed, showStats, level, difficulty, pack, announce, day]
   )
 
   const handlePointerDown = useCallback(
@@ -357,7 +359,7 @@ function WordSearch() {
     chooseDifficulty(e.currentTarget.dataset.difficulty as Difficulty)
 
   function shareText() {
-    const label = mode === 'daily' ? 'Daily' : `Practice, ${DIFFICULTIES[level].label}`
+    const label = `${mode === 'daily' ? 'Daily' : 'Practice'}, ${DIFFICULTIES[level].label}`
     return `BOMBANDS Word Search (${label}) — Found all ${puzzle.words.length} words in ${formatTime(elapsed)}! 🎉\nPlay: ${siteUrl('/games/wordsearch')}`
   }
 
@@ -412,7 +414,11 @@ function WordSearch() {
           {mode === 'daily' && <p>🔥 Streak: {stats.currentStreak}</p>}
           <p>
             Theme: <span className="font-semibold text-gray-900 dark:text-white">{puzzle.theme}</span>
-            {mode === 'daily' && <span> · {DIFFICULTIES[DAILY_DIFFICULTY].label}</span>}
+            {mode === 'daily' && (
+              <span title="Easy Monday–Tuesday, Medium Wednesday–Friday, Hard at the weekend">
+                {' '}· {DIFFICULTIES[level].label}
+              </span>
+            )}
           </p>
           <p>
             ⏱ {formatTime(elapsed)}
