@@ -6,80 +6,28 @@ import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
-import { isRealWord } from '@/lib/game/dictionary'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
+import { isAllowedGuess } from '@/lib/wordle/allowed'
+import {
+  MAX_GUESSES,
+  WORD_LENGTH,
+  dailyAnswer,
+  evaluateGuess,
+  hardModeError,
+  randomAnswer,
+  type LetterStatus,
+} from '@/lib/wordle/rules'
 
-const WORD_LENGTH = 5
-const MAX_GUESSES = 6
+const HARD_MODE_KEY = 'bombands_wordle_hard'
 
-// Used for the Daily word (deterministic by date) and as an offline fallback for Practice
-const WORDS = [
-  'apple', 'brave', 'crane', 'delta', 'eagle', 'flame', 'grape', 'house',
-  'input', 'joker', 'knock', 'lemon', 'mango', 'noise', 'ocean', 'piano',
-  'query', 'river', 'stone', 'table', 'unite', 'vivid', 'water', 'xenon',
-  'youth', 'zebra', 'chair', 'dance', 'earth', 'fruit',
-]
-
-type LetterStatus = 'correct' | 'present' | 'absent' | 'empty'
-
-function evaluateGuess(guess: string, target: string): LetterStatus[] {
-  const result: LetterStatus[] = Array(WORD_LENGTH).fill('absent')
-  const targetLetters = target.split('')
-  const guessLetters = guess.split('')
-  const letterCounts: Record<string, number> = {}
-
-  targetLetters.forEach((l) => {
-    letterCounts[l] = (letterCounts[l] || 0) + 1
-  })
-
-  guessLetters.forEach((letter, i) => {
-    if (letter === targetLetters[i]) {
-      result[i] = 'correct'
-      letterCounts[letter]--
-    }
-  })
-
-  guessLetters.forEach((letter, i) => {
-    if (result[i] === 'correct') return
-    if (letterCounts[letter] > 0) {
-      result[i] = 'present'
-      letterCounts[letter]--
-    }
-  })
-
-  return result
-}
-
-function getDailyWord(day: number): string {
-  return WORDS[day % WORDS.length]
-}
-
-function getRandomWord(exclude?: string): string {
-  let word = WORDS[Math.floor(Math.random() * WORDS.length)]
-  while (word === exclude) {
-    word = WORDS[Math.floor(Math.random() * WORDS.length)]
+function loadHardMode(): boolean {
+  try {
+    return localStorage.getItem(HARD_MODE_KEY) === '1'
+  } catch {
+    return false
   }
-  return word
-}
-
-async function fetchRandomPracticeWord(exclude?: string): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const res = await fetch('https://random-word-api.herokuapp.com/word?length=5')
-      const data = await res.json()
-      const word = (data[0] || '').toLowerCase()
-
-      if (word.length === 5 && /^[a-z]+$/.test(word) && word !== exclude) {
-        const check = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`)
-        if (check.status === 200) return word
-      }
-    } catch {
-      // network hiccup — just retry
-    }
-  }
-  return getRandomWord(exclude)
 }
 
 const KEYBOARD_ROWS = [
@@ -88,7 +36,7 @@ const KEYBOARD_ROWS = [
   ['enter', 'z', 'x', 'c', 'v', 'b', 'n', 'm', 'backspace'],
 ]
 
-function buildShareText(guesses: string[], target: string, mode: GameMode): string {
+function buildShareText(guesses: string[], target: string, mode: GameMode, hard: boolean): string {
   const emojiMap: Record<LetterStatus, string> = {
     correct: '🟩',
     present: '🟨',
@@ -104,7 +52,7 @@ function buildShareText(guesses: string[], target: string, mode: GameMode): stri
     .join('\n')
 
   const label = mode === 'daily' ? 'Daily' : 'Practice'
-  return `BOMBANDS Wordle (${label}) ${guesses.length}/${MAX_GUESSES}\nPlay NOW: ${siteUrl('/games/wordle')}\n\n${grid}`
+  return `BOMBANDS Wordle (${label}) ${guesses.length}/${MAX_GUESSES}${hard ? '*' : ''}\nPlay NOW: ${siteUrl('/games/wordle')}\n\n${grid}`
 }
 
 export default function WordlePage() {
@@ -120,21 +68,20 @@ function Wordle() {
 
   // ── State ──────────────────────────────────────────────
   const [mode, setMode] = useState<GameMode>('daily')
-  const [target, setTarget] = useState(() => getDailyWord(day))
+  const [target, setTarget] = useState(() => dailyAnswer(day))
   const [guesses, setGuesses] = useState<string[]>([])
   const [currentGuess, setCurrentGuess] = useState('')
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing')
   const [message, setMessage] = useState('')
-  const [isValidating, setIsValidating] = useState(false)
-  const [isLoadingWord, setIsLoadingWord] = useState(false)
+  const [hardMode, setHardMode] = useState(loadHardMode)
   const [shakeRow, setShakeRow] = useState(false)
   const stats = useGameStats('wordle')
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [confettiId, setConfettiId] = useState<number | null>(null)
 
   const hiddenInputRef = useRef<HTMLInputElement>(null)
-  // Ignores a practice word that arrives after the player has moved on.
-  const wordRequest = useRef(0)
+  // Hard mode can only change before the first guess of a game.
+  const canToggleHard = guesses.length === 0 || status !== 'playing'
 
   // ── Effects ────────────────────────────────────────────
   useEffect(() => {
@@ -150,56 +97,48 @@ function Wordle() {
     setMessage('')
   }
 
-  async function loadPracticeWord(exclude?: string) {
-    const request = ++wordRequest.current
-    setIsLoadingWord(true)
-    const word = await fetchRandomPracticeWord(exclude)
-    if (request !== wordRequest.current) return
-    setTarget(word)
+  function newPracticeWord(exclude?: string) {
+    setTarget(randomAnswer(exclude))
     resetBoard()
-    setIsLoadingWord(false)
+  }
+
+  function toggleHardMode() {
+    if (!canToggleHard) return
+    const next = !hardMode
+    setHardMode(next)
+    try {
+      localStorage.setItem(HARD_MODE_KEY, next ? '1' : '0')
+    } catch {
+      // Private browsing: the setting just won't be remembered.
+    }
   }
 
   function switchMode(next: GameMode) {
     if (next === mode) return
     setMode(next)
     resetBoard()
-    if (next === 'daily') {
-      wordRequest.current++
-      setIsLoadingWord(false)
-      setTarget(getDailyWord(day))
-    } else {
-      loadPracticeWord()
-    }
+    setTarget(next === 'daily' ? dailyAnswer(day) : randomAnswer())
   }
 
   function finishGame(won: boolean, guessCount: number) {
     setStatus(won ? 'won' : 'lost')
-    recordResult({ game: 'wordle', mode, won, guesses: guessCount })
+    recordResult({ game: 'wordle', mode, won, guesses: guessCount, details: { hard: hardMode } })
     if (won) setConfettiId(Date.now())
     showStats(won ? 2000 : 1200)
   }
 
   // ── Helpers ────────────────────────────────────────────
-  const submitGuess = useCallback(async () => {
-    if (status !== 'playing' || isValidating || isLoadingWord) return
-    if (currentGuess.length !== WORD_LENGTH) {
-      setMessage('Not enough letters')
+  const submitGuess = useCallback(() => {
+    if (status !== 'playing') return
+    const reject = (reason: string) => {
+      setMessage(reason)
       setShakeRow(true)
       setTimeout(() => setShakeRow(false), 500)
-      return
     }
-
-    setIsValidating(true)
-    const valid = await isRealWord(currentGuess)
-    setIsValidating(false)
-
-    if (!valid) {
-      setMessage('Not a real word')
-      setShakeRow(true)
-      setTimeout(() => setShakeRow(false), 500)
-      return
-    }
+    if (currentGuess.length !== WORD_LENGTH) return reject('Not enough letters')
+    if (!isAllowedGuess(currentGuess)) return reject('Not in word list')
+    const hardError = hardMode ? hardModeError(currentGuess, guesses, target) : null
+    if (hardError) return reject(hardError)
 
     const newGuesses = [...guesses, currentGuess]
     setGuesses(newGuesses)
@@ -211,12 +150,12 @@ function Wordle() {
     } else if (newGuesses.length === MAX_GUESSES) {
       finishGame(false, newGuesses.length)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- finishGame only reads `mode`, listed here
-  }, [currentGuess, guesses, target, status, isValidating, isLoadingWord, mode])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- finishGame only reads `mode` and `hardMode`, listed here
+  }, [currentGuess, guesses, target, status, hardMode, mode])
 
   const handleKey = useCallback(
     (key: string) => {
-      if (status !== 'playing' || isValidating || isLoadingWord) return
+      if (status !== 'playing') return
       if (key === 'enter') {
         submitGuess()
       } else if (key === 'backspace') {
@@ -226,7 +165,7 @@ function Wordle() {
         setMessage('')
       }
     },
-    [currentGuess, status, submitGuess, isValidating, isLoadingWord]
+    [currentGuess, status, submitGuess]
   )
 
   useEffect(() => {
@@ -294,14 +233,28 @@ function Wordle() {
           <ModeToggle mode={mode} onChange={switchMode} />
           {mode === 'practice' && status !== 'playing' && (
             <button
-              onClick={() => loadPracticeWord(target)}
+              onClick={() => newPracticeWord(target)}
               className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
-              disabled={isLoadingWord}
             >
               New word
             </button>
           )}
         </div>
+
+        <label
+          className={`flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 ${canToggleHard ? 'cursor-pointer' : 'opacity-60'}`}
+          title={canToggleHard ? 'Revealed hints must be used in later guesses' : 'Hard mode can only change before your first guess'}
+        >
+          <input
+            type="checkbox"
+            checked={hardMode}
+            disabled={!canToggleHard}
+            onChange={toggleHardMode}
+            className="accent-green-600 w-4 h-4"
+          />
+          Hard mode
+          {!canToggleHard && <span className="text-xs">(locked until this game ends)</span>}
+        </label>
 
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
           {mode === 'daily' && <p>🔥 Streak: {stats.currentStreak}</p>}
@@ -342,9 +295,7 @@ function Wordle() {
           })}
         </div>
 
-        {isLoadingWord && <p className="text-gray-600 dark:text-gray-400 text-sm">Loading new word...</p>}
-        {isValidating && <p className="text-gray-600 dark:text-gray-400 text-sm">Checking word...</p>}
-        {message && <p className="text-red-500 text-sm">{message}</p>}
+        {message && <p role="alert" className="text-red-500 text-sm">{message}</p>}
         {status === 'won' && (
           <p className="win-pop text-green-600 dark:text-green-400 font-bold text-lg">You got it! 🎉</p>
         )}
@@ -355,7 +306,7 @@ function Wordle() {
         )}
 
         {(status === 'won' || status === 'lost') && (
-          <ShareButton getText={() => buildShareText(guesses, target, mode)} />
+          <ShareButton getText={() => buildShareText(guesses, target, mode, hardMode)} />
         )}
 
         <div className="flex flex-col gap-1 mt-2 w-full">
@@ -391,12 +342,12 @@ function Wordle() {
                 : null
           }
           highlightGuess={status === 'won' ? guesses.length : null}
-          shareText={status !== 'playing' ? () => buildShareText(guesses, target, mode) : undefined}
+          shareText={status !== 'playing' ? () => buildShareText(guesses, target, mode, hardMode) : undefined}
           playAgain={
             status === 'playing'
               ? null
               : mode === 'practice'
-                ? { label: 'New word', onClick: () => loadPracticeWord(target) }
+                ? { label: 'New word', onClick: () => newPracticeWord(target) }
                 : { label: 'Play practice', onClick: () => switchMode('practice') }
           }
         />
