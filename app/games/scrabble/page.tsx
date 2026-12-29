@@ -1,7 +1,11 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useCallback } from 'react'
 import { siteUrl } from '@/lib/basePath'
+import ClientOnly from '@/components/game/ClientOnly'
+import Confetti from '@/components/game/Confetti'
+import ShareButton from '@/components/game/ShareButton'
+import { isRealWord } from '@/lib/game/dictionary'
 
 const BOARD_SIZE = 11
 const RACK_SIZE = 7
@@ -69,31 +73,6 @@ const BONUS_STYLES: Record<BonusType, string> = {
   DL: 'bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-400',
 }
 
-const CONFETTI_EMOJIS = ['🎉', '🎊', '✨', '⭐', '🎈']
-
-function ConfettiBurst({ burstKey }: { burstKey: number }) {
-  const pieces = Array.from({ length: 250 })
-  return (
-    <div key={burstKey} className="pointer-events-none fixed inset-0 overflow-hidden z-50">
-      {pieces.map((_, i) => {
-        const emoji = CONFETTI_EMOJIS[i % CONFETTI_EMOJIS.length]
-        const left = Math.random() * 100
-        const delay = Math.random() * 0.8
-        const duration = 3 + Math.random() * 3
-        return (
-          <span
-            key={i}
-            className="absolute top-0 text-2xl confetti-piece"
-            style={{ left: `${left}%`, animationDelay: `${delay}s`, animationDuration: `${duration}s` }}
-          >
-            {emoji}
-          </span>
-        )
-      })}
-    </div>
-  )
-}
-
 const BEST_SCORE_KEY = 'bombands_scrabble_bestscore'
 
 function getBestScore(): number {
@@ -108,7 +87,15 @@ function maybeUpdateBestScore(score: number): number {
 }
 
 export default function ScrabblePage() {
-  const [rack, setRack] = useState<string[]>([])
+  return (
+    <ClientOnly>
+      <Scrabble />
+    </ClientOnly>
+  )
+}
+
+function Scrabble() {
+  const [rack, setRack] = useState<string[]>(() => drawTiles(RACK_SIZE))
   const [board, setBoard] = useState<(PlacedTile | null)[][]>(() =>
     Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null))
   )
@@ -117,18 +104,9 @@ export default function ScrabblePage() {
   const [pendingTiles, setPendingTiles] = useState<PlacedTile[]>([])
   const [message, setMessage] = useState('')
   const [isValidating, setIsValidating] = useState(false)
-  const [bestScore, setBestScore] = useState(0)
-  const [confettiKey, setConfettiKey] = useState<number | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [bestScore, setBestScore] = useState(getBestScore)
+  const [confettiId, setConfettiId] = useState<number | null>(null)
   const [lastWord, setLastWord] = useState<{ words: string[]; points: number } | null>(null)
-  const validatedWordsCache = useRef<Map<string, boolean>>(new Map())
-  const confettiTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    setRack(drawTiles(RACK_SIZE))
-    setBestScore(getBestScore())
-  }, [])
-
   const usedRackIndices = new Set(pendingTiles.map((t) => t.rackIndex))
 
   const placeTile = useCallback(
@@ -255,19 +233,6 @@ export default function ScrabblePage() {
     return perpWords
   }
 
-  async function isRealWord(word: string): Promise<boolean> {
-    const cache = validatedWordsCache.current
-    if (cache.has(word)) return cache.get(word)!
-    try {
-      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`)
-      const valid = res.status === 200
-      cache.set(word, valid)
-      return valid
-    } catch {
-      return true
-    }
-  }
-
   function scoreWord(cells: Cell[]): number {
     let letterSum = 0
     let wordMultiplier = 1
@@ -326,9 +291,7 @@ export default function ScrabblePage() {
     setMessage('')
     setBestScore(maybeUpdateBestScore(newTotal))
 
-    if (confettiTimeout.current) clearTimeout(confettiTimeout.current)
-    setConfettiKey(Date.now())
-    confettiTimeout.current = setTimeout(() => setConfettiKey(null), 4000)
+    setConfettiId(Date.now())
   }
 
   function newRound() {
@@ -340,17 +303,14 @@ export default function ScrabblePage() {
     setLastWord(null)
   }
 
-  async function handleShare() {
-    const text = `BOMBANDS Scrabble — Scored ${totalScore} points! 🔤\nPlay: ${siteUrl('/games/scrabble')}`
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  function shareText() {
+    return `BOMBANDS Scrabble — Scored ${totalScore} points! 🔤\nPlay: ${siteUrl('/games/scrabble')}`
   }
 
   return (
     <main className="flex justify-center p-4 sm:p-6">
       <div className="w-full max-w-2xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
-        {confettiKey !== null && <ConfettiBurst burstKey={confettiKey} />}
+        {confettiId !== null && <Confetti key={confettiId} durationMs={4000} />}
 
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">Scrabble</h1>
 
@@ -444,12 +404,7 @@ export default function ScrabblePage() {
           >
             🔀 Shuffle
           </button>
-          <button
-            onClick={handleShare}
-            className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold transition active:scale-95 hover:brightness-110"
-          >
-            {copied ? 'Copied!' : 'Share'}
-          </button>
+          <ShareButton getText={shareText} label="Share" />
         </div>
 
         <div className="flex gap-1.5 flex-wrap justify-center mt-2">
