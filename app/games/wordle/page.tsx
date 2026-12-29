@@ -2,6 +2,13 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { siteUrl } from '@/lib/basePath'
+import ClientOnly from '@/components/game/ClientOnly'
+import Confetti from '@/components/game/Confetti'
+import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
+import ShareButton from '@/components/game/ShareButton'
+import { isRealWord } from '@/lib/game/dictionary'
+import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
+import { useDailySeed } from '@/lib/game/useDailySeed'
 
 const WORD_LENGTH = 5
 const MAX_GUESSES = 6
@@ -44,9 +51,8 @@ function evaluateGuess(guess: string, target: string): LetterStatus[] {
   return result
 }
 
-function getDailyWord(): string {
-  const daysSinceEpoch = Math.floor(Date.now() / 86400000)
-  return WORDS[daysSinceEpoch % WORDS.length]
+function getDailyWord(day: number): string {
+  return WORDS[day % WORDS.length]
 }
 
 function getRandomWord(exclude?: string): string {
@@ -81,7 +87,7 @@ const KEYBOARD_ROWS = [
   ['enter', 'z', 'x', 'c', 'v', 'b', 'n', 'm', 'backspace'],
 ]
 
-function buildShareText(guesses: string[], target: string, mode: string): string {
+function buildShareText(guesses: string[], target: string, mode: GameMode): string {
   const emojiMap: Record<LetterStatus, string> = {
     correct: '🟩',
     present: '🟨',
@@ -100,67 +106,20 @@ function buildShareText(guesses: string[], target: string, mode: string): string
   return `BOMBANDS Wordle (${label}) ${guesses.length}/${MAX_GUESSES}\nPlay NOW: ${siteUrl('/games/wordle')}\n\n${grid}`
 }
 
-const STREAK_KEY = 'bombands_wordle_streak'
-
-type StreakData = { count: number; lastWinDate: string | null }
-
-function getStreak(): StreakData {
-  if (typeof window === 'undefined') return { count: 0, lastWinDate: null }
-  const raw = localStorage.getItem(STREAK_KEY)
-  return raw ? JSON.parse(raw) : { count: 0, lastWinDate: null }
-}
-
-function updateStreak(won: boolean): StreakData {
-  const today = new Date().toDateString()
-  const current = getStreak()
-
-  if (current.lastWinDate === today) return current
-
-  const yesterday = new Date(Date.now() - 86400000).toDateString()
-  const next: StreakData = won
-    ? {
-        count: current.lastWinDate === yesterday ? current.count + 1 : 1,
-        lastWinDate: today,
-      }
-    : { count: 0, lastWinDate: today }
-
-  localStorage.setItem(STREAK_KEY, JSON.stringify(next))
-  return next
-}
-
-const CONFETTI_EMOJIS = ['🎉', '🎊', '✨', '⭐', '🎈']
-
-function ConfettiBurst() {
-  const pieces = Array.from({ length: 250 })
+export default function WordlePage() {
   return (
-    <div className="pointer-events-none fixed inset-0 overflow-hidden z-50">
-      {pieces.map((_, i) => {
-        const emoji = CONFETTI_EMOJIS[i % CONFETTI_EMOJIS.length]
-        const left = Math.random() * 100
-        const delay = Math.random() * 0.8
-        const duration = 3 + Math.random() * 3 // 3–6 seconds
-        return (
-          <span
-            key={i}
-            className="absolute top-0 text-2xl confetti-piece"
-            style={{
-              left: `${left}%`,
-              animationDelay: `${delay}s`,
-              animationDuration: `${duration}s`,
-            }}
-          >
-            {emoji}
-          </span>
-        )
-      })}
-    </div>
+    <ClientOnly>
+      <Wordle />
+    </ClientOnly>
   )
 }
 
-export default function WordlePage() {
+function Wordle() {
+  const day = useDailySeed()
+
   // ── State ──────────────────────────────────────────────
-  const [mode, setMode] = useState<'daily' | 'practice'>('daily')
-  const [target, setTarget] = useState('')
+  const [mode, setMode] = useState<GameMode>('daily')
+  const [target, setTarget] = useState(() => getDailyWord(day))
   const [guesses, setGuesses] = useState<string[]>([])
   const [currentGuess, setCurrentGuess] = useState('')
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing')
@@ -168,77 +127,56 @@ export default function WordlePage() {
   const [isValidating, setIsValidating] = useState(false)
   const [isLoadingWord, setIsLoadingWord] = useState(false)
   const [shakeRow, setShakeRow] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [streak, setStreak] = useState<StreakData>({ count: 0, lastWinDate: null })
-  const [showConfetti, setShowConfetti] = useState(false)
+  const [streak, setStreak] = useState<StreakData>(() => getStreak('wordle'))
+  const [confettiId, setConfettiId] = useState<number | null>(null)
 
-  const validatedWordsCache = useRef<Map<string, boolean>>(new Map())
   const hiddenInputRef = useRef<HTMLInputElement>(null)
+  // Ignores a practice word that arrives after the player has moved on.
+  const wordRequest = useRef(0)
 
   // ── Effects ────────────────────────────────────────────
   useEffect(() => {
     hiddenInputRef.current?.focus()
   }, [])
 
-  useEffect(() => {
-    setStreak(getStreak())
-  }, [])
+  // ── Game flow ──────────────────────────────────────────
+  function resetBoard() {
+    setGuesses([])
+    setCurrentGuess('')
+    setStatus('playing')
+    setMessage('')
+  }
 
-  useEffect(() => {
-    async function loadTarget() {
-      setGuesses([])
-      setCurrentGuess('')
-      setStatus('playing')
-      setMessage('')
+  async function loadPracticeWord(exclude?: string) {
+    const request = ++wordRequest.current
+    setIsLoadingWord(true)
+    const word = await fetchRandomPracticeWord(exclude)
+    if (request !== wordRequest.current) return
+    setTarget(word)
+    resetBoard()
+    setIsLoadingWord(false)
+  }
 
-      if (mode === 'daily') {
-        setTarget(getDailyWord())
-      } else {
-        setIsLoadingWord(true)
-        const word = await fetchRandomPracticeWord()
-        setTarget(word)
-        setIsLoadingWord(false)
-      }
+  function switchMode(next: GameMode) {
+    if (next === mode) return
+    setMode(next)
+    resetBoard()
+    if (next === 'daily') {
+      wordRequest.current++
+      setIsLoadingWord(false)
+      setTarget(getDailyWord(day))
+    } else {
+      loadPracticeWord()
     }
-    loadTarget()
-  }, [mode])
+  }
 
-  useEffect(() => {
-    if (mode === 'daily' && (status === 'won' || status === 'lost')) {
-      setStreak(updateStreak(status === 'won'))
-    }
-  }, [status, mode])
-
-  useEffect(() => {
-    if (status === 'won') {
-      setShowConfetti(true)
-      const timer = setTimeout(() => setShowConfetti(false), 8000)
-      return () => clearTimeout(timer)
-    }
-  }, [status])
+  function finishGame(won: boolean) {
+    setStatus(won ? 'won' : 'lost')
+    if (mode === 'daily') setStreak(recordDailyResult('wordle', won))
+    if (won) setConfettiId(Date.now())
+  }
 
   // ── Helpers ────────────────────────────────────────────
-  async function isRealWord(word: string): Promise<boolean> {
-    const cache = validatedWordsCache.current
-    if (cache.has(word)) return cache.get(word)!
-
-    try {
-      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`)
-      const valid = res.status === 200
-      cache.set(word, valid)
-      return valid
-    } catch {
-      return true
-    }
-  }
-
-  async function handleShare() {
-    const text = buildShareText(guesses, target, mode)
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
   const submitGuess = useCallback(async () => {
     if (status !== 'playing' || isValidating || isLoadingWord) return
     if (currentGuess.length !== WORD_LENGTH) {
@@ -265,11 +203,12 @@ export default function WordlePage() {
     setMessage('')
 
     if (currentGuess === target) {
-      setStatus('won')
+      finishGame(true)
     } else if (newGuesses.length === MAX_GUESSES) {
-      setStatus('lost')
+      finishGame(false)
     }
-  }, [currentGuess, guesses, target, status, isValidating, isLoadingWord])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- finishGame only reads `mode`, listed here
+  }, [currentGuess, guesses, target, status, isValidating, isLoadingWord, mode])
 
   const handleKey = useCallback(
     (key: string) => {
@@ -340,43 +279,15 @@ export default function WordlePage() {
             }
           }}
         />
-        {showConfetti && <ConfettiBurst />}
+        {confettiId !== null && <Confetti key={confettiId} />}
 
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">Wordle</h1>
 
         <div className="flex gap-2">
-          <button
-            onClick={() => setMode('daily')}
-            className={`px-4 py-2 rounded border transition active:scale-95 hover:brightness-110 ${
-              mode === 'daily'
-                ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-black dark:border-white'
-                : 'bg-transparent text-gray-600 dark:text-gray-300 border-gray-400 dark:border-gray-600'
-            }`}
-          >
-            Daily
-          </button>
-          <button
-            onClick={() => setMode('practice')}
-            className={`px-4 py-2 rounded border transition active:scale-95 hover:brightness-110 ${
-              mode === 'practice'
-                ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-black dark:border-white'
-                : 'bg-transparent text-gray-600 dark:text-gray-300 border-gray-400 dark:border-gray-600'
-            }`}
-          >
-            Practice
-          </button>
+          <ModeToggle mode={mode} onChange={switchMode} />
           {mode === 'practice' && status !== 'playing' && (
             <button
-              onClick={async () => {
-                setIsLoadingWord(true)
-                const word = await fetchRandomPracticeWord(target)
-                setTarget(word)
-                setGuesses([])
-                setCurrentGuess('')
-                setStatus('playing')
-                setMessage('')
-                setIsLoadingWord(false)
-              }}
+              onClick={() => loadPracticeWord(target)}
               className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
               disabled={isLoadingWord}
             >
@@ -437,12 +348,7 @@ export default function WordlePage() {
         )}
 
         {(status === 'won' || status === 'lost') && (
-          <button
-            onClick={handleShare}
-            className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold transition active:scale-95 hover:brightness-110"
-          >
-            {copied ? 'Copied!' : 'Share Results'}
-          </button>
+          <ShareButton getText={() => buildShareText(guesses, target, mode)} />
         )}
 
         <div className="flex flex-col gap-1 mt-2 w-full">

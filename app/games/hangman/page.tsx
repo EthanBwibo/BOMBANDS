@@ -2,6 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { siteUrl } from '@/lib/basePath'
+import ClientOnly from '@/components/game/ClientOnly'
+import Confetti from '@/components/game/Confetti'
+import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
+import ShareButton from '@/components/game/ShareButton'
+import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
+import { useDailySeed } from '@/lib/game/useDailySeed'
 
 const MAX_WRONG = 6
 
@@ -34,9 +40,8 @@ const KEYBOARD_ROWS = [
   ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
 ]
 
-function getDailyEntry() {
-  const daysSinceEpoch = Math.floor(Date.now() / 86400000)
-  return WORDS[daysSinceEpoch % WORDS.length]
+function getDailyEntry(day: number) {
+  return WORDS[day % WORDS.length]
 }
 
 function getRandomEntry(exclude?: string) {
@@ -47,52 +52,7 @@ function getRandomEntry(exclude?: string) {
   return entry
 }
 
-const STREAK_KEY = 'bombands_hangman_streak'
-type StreakData = { count: number; lastWinDate: string | null }
-
-function getStreak(): StreakData {
-  if (typeof window === 'undefined') return { count: 0, lastWinDate: null }
-  const raw = localStorage.getItem(STREAK_KEY)
-  return raw ? JSON.parse(raw) : { count: 0, lastWinDate: null }
-}
-
-function updateStreak(won: boolean): StreakData {
-  const today = new Date().toDateString()
-  const current = getStreak()
-  if (current.lastWinDate === today) return current
-  const yesterday = new Date(Date.now() - 86400000).toDateString()
-  const next: StreakData = won
-    ? { count: current.lastWinDate === yesterday ? current.count + 1 : 1, lastWinDate: today }
-    : { count: 0, lastWinDate: today }
-  localStorage.setItem(STREAK_KEY, JSON.stringify(next))
-  return next
-}
-
-const CONFETTI_EMOJIS = ['🎉', '🎊', '✨', '⭐', '🎈']
 const LOSS_EMOJIS = ['💀', '⚰️', '🪦']
-
-function EmojiBurst({ emojis }: { emojis: string[] }) {
-  const pieces = Array.from({ length: 250 })
-  return (
-    <div className="pointer-events-none fixed inset-0 overflow-hidden z-50">
-      {pieces.map((_, i) => {
-        const emoji = emojis[i % emojis.length]
-        const left = Math.random() * 100
-        const delay = Math.random() * 0.8
-        const duration = 3 + Math.random() * 3
-        return (
-          <span
-            key={i}
-            className="absolute top-0 text-2xl confetti-piece"
-            style={{ left: `${left}%`, animationDelay: `${delay}s`, animationDuration: `${duration}s` }}
-          >
-            {emoji}
-          </span>
-        )
-      })}
-    </div>
-  )
-}
 
 function Gallows({ wrongCount, dead }: { wrongCount: number; dead: boolean }) {
   return (
@@ -121,96 +81,85 @@ function Gallows({ wrongCount, dead }: { wrongCount: number; dead: boolean }) {
 }
 
 export default function HangmanPage() {
-  const [mode, setMode] = useState<'daily' | 'practice'>('daily')
-  const [target, setTarget] = useState('')
-  const [category, setCategory] = useState('')
+  return (
+    <ClientOnly>
+      <Hangman />
+    </ClientOnly>
+  )
+}
+
+type Burst = { id: number; emojis?: string[] }
+
+function Hangman() {
+  const day = useDailySeed()
+  const [mode, setMode] = useState<GameMode>('daily')
+  const [entry, setEntry] = useState(() => getDailyEntry(day))
   const [guessedLetters, setGuessedLetters] = useState<Set<string>>(new Set())
   const [hintsUsed, setHintsUsed] = useState(0)
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing')
   const [shake, setShake] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [streak, setStreak] = useState<StreakData>({ count: 0, lastWinDate: null })
-  const [confettiId, setConfettiId] = useState<number | null>(null)
-  const [lossId, setLossId] = useState<number | null>(null)
+  const [streak, setStreak] = useState<StreakData>(() => getStreak('hangman'))
+  const [burst, setBurst] = useState<Burst | null>(null)
   const hiddenInputRef = useRef<HTMLInputElement>(null)
-  const confettiTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const lossTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const target = entry.word
+  const category = entry.category
 
   useEffect(() => {
     hiddenInputRef.current?.focus()
   }, [])
 
-  useEffect(() => {
-    setStreak(getStreak())
-  }, [])
-
-  useEffect(() => {
-    const entry = mode === 'daily' ? getDailyEntry() : getRandomEntry()
-    setTarget(entry.word)
-    setCategory(entry.category)
-    setGuessedLetters(new Set())
-    setHintsUsed(0)
-    setStatus('playing')
-  }, [mode])
-
   const wrongCount = [...guessedLetters].filter((l) => !target.includes(l)).length
   const livesUsed = wrongCount + hintsUsed
   const livesLeft = MAX_WRONG - livesUsed
 
-  useEffect(() => {
-    if (!target || status !== 'playing') return
-    const allRevealed = target.split('').every((l) => guessedLetters.has(l))
-    if (allRevealed) {
-      setStatus('won')
-    } else if (livesUsed >= MAX_WRONG) {
-      setStatus('lost')
-    }
-  }, [guessedLetters, target, status, livesUsed])
+  function startRound(next: { word: string; category: string }) {
+    setEntry(next)
+    setGuessedLetters(new Set())
+    setHintsUsed(0)
+    setStatus('playing')
+  }
 
-  useEffect(() => {
-    if (mode === 'daily' && (status === 'won' || status === 'lost')) {
-      setStreak(updateStreak(status === 'won'))
-    }
-  }, [status, mode])
+  function switchMode(next: GameMode) {
+    if (next === mode) return
+    setMode(next)
+    startRound(next === 'daily' ? getDailyEntry(day) : getRandomEntry())
+  }
 
-  useEffect(() => {
-    if (status === 'won') {
-      if (confettiTimeout.current) clearTimeout(confettiTimeout.current)
-      setConfettiId(Date.now())
-      confettiTimeout.current = setTimeout(() => setConfettiId(null), 8000)
-    }
-    if (status === 'lost') {
-      if (lossTimeout.current) clearTimeout(lossTimeout.current)
-      setLossId(Date.now())
-      lossTimeout.current = setTimeout(() => setLossId(null), 8000)
-    }
-    return () => {
-      if (confettiTimeout.current) clearTimeout(confettiTimeout.current)
-      if (lossTimeout.current) clearTimeout(lossTimeout.current)
-    }
-  }, [status])
+  /** Apply a new set of revealed letters and hint count, ending the game if decided. */
+  const applyProgress = useCallback(
+    (letters: Set<string>, hints: number) => {
+      setGuessedLetters(letters)
+      setHintsUsed(hints)
+      const wrong = [...letters].filter((l) => !target.includes(l)).length
+      const won = target.split('').every((l) => letters.has(l))
+      const lost = !won && wrong + hints >= MAX_WRONG
+      if (!won && !lost) return
+      setStatus(won ? 'won' : 'lost')
+      if (mode === 'daily') setStreak(recordDailyResult('hangman', won))
+      setBurst({ id: Date.now(), emojis: won ? undefined : LOSS_EMOJIS })
+    },
+    [target, mode]
+  )
 
   const guessLetter = useCallback(
     (letter: string) => {
       if (status !== 'playing' || guessedLetters.has(letter)) return
-      const next = new Set(guessedLetters)
-      next.add(letter)
-      setGuessedLetters(next)
+      applyProgress(new Set(guessedLetters).add(letter), hintsUsed)
       if (!target.includes(letter)) {
         setShake(true)
         setTimeout(() => setShake(false), 500)
       }
     },
-    [guessedLetters, target, status]
+    [guessedLetters, hintsUsed, target, status, applyProgress]
   )
 
-  function useHint() {
+  function giveHint() {
     if (status !== 'playing' || livesLeft <= 1) return
     const remaining = target.split('').filter((l) => !guessedLetters.has(l))
     if (remaining.length === 0) return
     const letter = remaining[Math.floor(Math.random() * remaining.length)]
-    setGuessedLetters(new Set(guessedLetters).add(letter))
-    setHintsUsed((h) => h + 1)
+    applyProgress(new Set(guessedLetters).add(letter), hintsUsed + 1)
   }
 
   useEffect(() => {
@@ -222,12 +171,9 @@ export default function HangmanPage() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [guessLetter])
 
-  async function handleShare() {
+  function shareText() {
     const label = mode === 'daily' ? 'Daily' : 'Practice'
-    const text = `BOMBANDS Hangman (${label}) — ${status === 'won' ? `Won with ${livesLeft} lives left! 🎉` : 'Lost this one 💀'}\nPlay: ${siteUrl('/games/hangman')}`
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    return `BOMBANDS Hangman (${label}) — ${status === 'won' ? `Won with ${livesLeft} lives left! 🎉` : 'Lost this one 💀'}\nPlay: ${siteUrl('/games/hangman')}`
   }
 
   const dangerRatio = livesUsed / MAX_WRONG
@@ -250,42 +196,15 @@ export default function HangmanPage() {
             if (/^[a-z]$/.test(key)) guessLetter(key)
           }}
         />
-        {confettiId !== null && <EmojiBurst key={`c-${confettiId}`} emojis={CONFETTI_EMOJIS} />}
-        {lossId !== null && <EmojiBurst key={`l-${lossId}`} emojis={LOSS_EMOJIS} />}
+        {burst && <Confetti key={burst.id} emojis={burst.emojis} />}
 
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">Hangman</h1>
 
         <div className="flex gap-2 flex-wrap justify-center">
-          <button
-            onClick={() => setMode('daily')}
-            className={`px-4 py-2 rounded border transition active:scale-95 hover:brightness-110 ${
-              mode === 'daily'
-                ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-black dark:border-white'
-                : 'bg-transparent text-gray-600 dark:text-gray-300 border-gray-400 dark:border-gray-600'
-            }`}
-          >
-            Daily
-          </button>
-          <button
-            onClick={() => setMode('practice')}
-            className={`px-4 py-2 rounded border transition active:scale-95 hover:brightness-110 ${
-              mode === 'practice'
-                ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-black dark:border-white'
-                : 'bg-transparent text-gray-600 dark:text-gray-300 border-gray-400 dark:border-gray-600'
-            }`}
-          >
-            Practice
-          </button>
+          <ModeToggle mode={mode} onChange={switchMode} />
           {mode === 'practice' && status !== 'playing' && (
             <button
-              onClick={() => {
-                const entry = getRandomEntry(target)
-                setTarget(entry.word)
-                setCategory(entry.category)
-                setGuessedLetters(new Set())
-                setHintsUsed(0)
-                setStatus('playing')
-              }}
+              onClick={() => startRound(getRandomEntry(target))}
               className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
             >
               New word
@@ -293,7 +212,7 @@ export default function HangmanPage() {
           )}
           {status === 'playing' && (
             <button
-              onClick={useHint}
+              onClick={giveHint}
               disabled={livesLeft <= 1}
               className="px-4 py-2 rounded bg-amber-500 text-white transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -333,12 +252,7 @@ export default function HangmanPage() {
         )}
 
         {(status === 'won' || status === 'lost') && (
-          <button
-            onClick={handleShare}
-            className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold transition active:scale-95 hover:brightness-110"
-          >
-            {copied ? 'Copied!' : 'Share Results'}
-          </button>
+          <ShareButton getText={shareText} />
         )}
 
         <div className="relative w-full mt-2">

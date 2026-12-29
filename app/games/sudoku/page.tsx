@@ -1,7 +1,12 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { siteUrl } from '@/lib/basePath'
+import ClientOnly from '@/components/game/ClientOnly'
+import Confetti from '@/components/game/Confetti'
+import ShareButton from '@/components/game/ShareButton'
+import { formatTime } from '@/lib/game/format'
+import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
 
 type Board = (number | null)[][]
 type NotesBoard = Set<number>[][]
@@ -146,70 +151,26 @@ function emptyNotes(): NotesBoard {
   return Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => new Set<number>()))
 }
 
-function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
-
-// ---------- Confetti (shared pattern with other games) ----------
-
-const CONFETTI_EMOJIS = ['🎉', '🎊', '✨', '⭐', '🎈']
 const LOSS_EMOJIS = ['💀', '😵', '🔴']
-
-function EmojiBurst({ burstKey, emojis }: { burstKey: number; emojis: string[] }) {
-  const pieces = Array.from({ length: 250 })
-  return (
-    <div key={burstKey} className="pointer-events-none fixed inset-0 overflow-hidden z-50">
-      {pieces.map((_, i) => {
-        const emoji = emojis[i % emojis.length]
-        const left = Math.random() * 100
-        const delay = Math.random() * 0.8
-        const duration = 3 + Math.random() * 3
-        return (
-          <span
-            key={i}
-            className="absolute top-0 text-2xl confetti-piece"
-            style={{ left: `${left}%`, animationDelay: `${delay}s`, animationDuration: `${duration}s` }}
-          >
-            {emoji}
-          </span>
-        )
-      })}
-    </div>
-  )
-}
-
-// ---------- Streak (daily only) ----------
-
-const STREAK_KEY = 'bombands_sudoku_streak'
-type StreakData = { count: number; lastWinDate: string | null }
-
-function getStreak(): StreakData {
-  if (typeof window === 'undefined') return { count: 0, lastWinDate: null }
-  const raw = localStorage.getItem(STREAK_KEY)
-  return raw ? JSON.parse(raw) : { count: 0, lastWinDate: null }
-}
-
-function updateStreak(won: boolean): StreakData {
-  const today = new Date().toDateString()
-  const current = getStreak()
-  if (current.lastWinDate === today) return current
-  const yesterday = new Date(Date.now() - 86400000).toDateString()
-  const next: StreakData = won
-    ? { count: current.lastWinDate === yesterday ? current.count + 1 : 1, lastWinDate: today }
-    : { count: 0, lastWinDate: today }
-  localStorage.setItem(STREAK_KEY, JSON.stringify(next))
-  return next
-}
 
 // ---------- Component ----------
 
 export default function SudokuPage() {
+  return (
+    <ClientOnly>
+      <Sudoku />
+    </ClientOnly>
+  )
+}
+
+type Burst = { id: number; emojis?: string[] }
+
+function Sudoku() {
   const [difficulty, setDifficulty] = useState<Difficulty>('medium')
-  const [puzzle, setPuzzle] = useState<Board>(() => emptyBoard())
-  const [solution, setSolution] = useState<Board>(() => emptyBoard())
-  const [board, setBoard] = useState<Board>(() => emptyBoard())
+  const [first] = useState(() => generatePuzzle('medium'))
+  const [puzzle, setPuzzle] = useState<Board>(first.puzzle)
+  const [solution, setSolution] = useState<Board>(first.solution)
+  const [board, setBoard] = useState<Board>(() => cloneBoard(first.puzzle))
   const [notes, setNotes] = useState<NotesBoard>(() => emptyNotes())
   const [selected, setSelected] = useState<[number, number] | null>(null)
   const [noteMode, setNoteMode] = useState(false)
@@ -218,16 +179,8 @@ export default function SudokuPage() {
   const [isRunning, setIsRunning] = useState(true)
   const [status, setStatus] = useState<Status>('playing')
   const [invalidCells, setInvalidCells] = useState<Set<string>>(new Set())
-  const [streak, setStreak] = useState<StreakData>({ count: 0, lastWinDate: null })
-  const [confettiKey, setConfettiKey] = useState<number | null>(null)
-  const [lossKey, setLossKey] = useState<number | null>(null)
-  const [copied, setCopied] = useState(false)
-  const confettiTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const lossTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    setStreak(getStreak())
-  }, [])
+  const [streak, setStreak] = useState<StreakData>(() => getStreak('sudoku'))
+  const [burst, setBurst] = useState<Burst | null>(null)
 
   const newGame = useCallback((diff: Difficulty) => {
     const { puzzle: p, solution: s } = generatePuzzle(diff)
@@ -244,35 +197,17 @@ export default function SudokuPage() {
     setInvalidCells(new Set())
   }, [])
 
-  useEffect(() => {
-    newGame(difficulty)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  function finishGame(won: boolean) {
+    setStatus(won ? 'won' : 'lost')
+    setStreak(recordDailyResult('sudoku', won))
+    setBurst({ id: Date.now(), emojis: won ? undefined : LOSS_EMOJIS })
+  }
 
   useEffect(() => {
     if (!isRunning || status !== 'playing') return
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000)
     return () => clearInterval(timer)
   }, [isRunning, status])
-
-  useEffect(() => {
-    if (status === 'won') {
-      setStreak(updateStreak(true))
-      if (confettiTimeout.current) clearTimeout(confettiTimeout.current)
-      setConfettiKey(Date.now())
-      confettiTimeout.current = setTimeout(() => setConfettiKey(null), 8000)
-    }
-    if (status === 'lost') {
-      setStreak(updateStreak(false))
-      if (lossTimeout.current) clearTimeout(lossTimeout.current)
-      setLossKey(Date.now())
-      lossTimeout.current = setTimeout(() => setLossKey(null), 8000)
-    }
-    return () => {
-      if (confettiTimeout.current) clearTimeout(confettiTimeout.current)
-      if (lossTimeout.current) clearTimeout(lossTimeout.current)
-    }
-  }, [status])
 
   const checkComplete = useCallback(
     (b: Board) => {
@@ -336,10 +271,10 @@ export default function SudokuPage() {
       const newMistakes = mistakes + 1
       setMistakes(newMistakes)
       if (newMistakes >= MAX_MISTAKES) {
-        setStatus('lost')
+        finishGame(false)
       }
     } else if (checkComplete(newBoard)) {
-      setStatus('won')
+      finishGame(true)
     }
   }
 
@@ -387,7 +322,7 @@ export default function SudokuPage() {
     })
 
     if (checkComplete(newBoard)) {
-      setStatus('won')
+      finishGame(true)
     }
   }
 
@@ -414,14 +349,10 @@ export default function SudokuPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, board, noteMode, status])
 
-  async function handleShare() {
-    const text =
-      status === 'won'
-        ? `BOMBANDS Sudoku (${difficulty}) — Solved in ${formatTime(seconds)} with ${mistakes} mistake${mistakes === 1 ? '' : 's'}! 🎉\nPlay: ${siteUrl('/games/sudoku')}`
-        : `BOMBANDS Sudoku (${difficulty}) — Ran out of chances at ${MAX_MISTAKES} mistakes 💀\nPlay: ${siteUrl('/games/sudoku')}`
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  function shareText() {
+    return status === 'won'
+      ? `BOMBANDS Sudoku (${difficulty}) — Solved in ${formatTime(seconds)} with ${mistakes} mistake${mistakes === 1 ? '' : 's'}! 🎉\nPlay: ${siteUrl('/games/sudoku')}`
+      : `BOMBANDS Sudoku (${difficulty}) — Ran out of chances at ${MAX_MISTAKES} mistakes 💀\nPlay: ${siteUrl('/games/sudoku')}`
   }
 
   const selectedValue = selected ? board[selected[0]][selected[1]] : null
@@ -441,8 +372,7 @@ export default function SudokuPage() {
   return (
     <main className="flex justify-center p-4 sm:p-6">
       <div className="w-full max-w-2xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
-        {confettiKey !== null && <EmojiBurst burstKey={confettiKey} emojis={CONFETTI_EMOJIS} />}
-        {lossKey !== null && <EmojiBurst burstKey={lossKey} emojis={LOSS_EMOJIS} />}
+        {burst && <Confetti key={burst.id} emojis={burst.emojis} />}
 
         <div className="w-full flex items-center justify-between">
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">🔢 Sudoku</h1>
@@ -492,12 +422,7 @@ export default function SudokuPage() {
           </div>
         )}
         {(status === 'won' || status === 'lost') && (
-          <button
-            onClick={handleShare}
-            className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold transition active:scale-95 hover:brightness-110"
-          >
-            {copied ? 'Copied!' : 'Share Results'}
-          </button>
+          <ShareButton getText={shareText} />
         )}
 
         <div className="grid grid-cols-9 border-2 border-gray-800 dark:border-gray-300 w-full aspect-square select-none">

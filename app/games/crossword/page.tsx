@@ -1,7 +1,14 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { siteUrl } from '@/lib/basePath'
+import ClientOnly from '@/components/game/ClientOnly'
+import Confetti from '@/components/game/Confetti'
+import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
+import ShareButton from '@/components/game/ShareButton'
+import { formatTime } from '@/lib/game/format'
+import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
+import { useDailySeed } from '@/lib/game/useDailySeed'
 
 type WordEntry = { word: string; clue: string }
 type Placement = WordEntry & { row: number; col: number; dir: 'across' | 'down' }
@@ -184,99 +191,76 @@ function buildNumbers(grid: (string | null)[][], b: ReturnType<typeof computeBou
   return numbers
 }
 
-function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
+type Grid = (string | null)[][]
+
+type Puzzle = {
+  solution: Grid
+  placements: Placement[]
+  bounds: ReturnType<typeof computeBounds>
+  numbers: (number | null)[][]
 }
 
-const CONFETTI_EMOJIS = ['🎉', '🎊', '✨', '⭐', '🎈']
-
-function ConfettiBurst({ burstKey }: { burstKey: number }) {
-  const pieces = Array.from({ length: 250 })
-  return (
-    <div key={burstKey} className="pointer-events-none fixed inset-0 overflow-hidden z-50">
-      {pieces.map((_, i) => {
-        const emoji = CONFETTI_EMOJIS[i % CONFETTI_EMOJIS.length]
-        const left = Math.random() * 100
-        const delay = Math.random() * 0.8
-        const duration = 3 + Math.random() * 3
-        return (
-          <span
-            key={i}
-            className="absolute top-0 text-2xl confetti-piece"
-            style={{ left: `${left}%`, animationDelay: `${delay}s`, animationDuration: `${duration}s` }}
-          >
-            {emoji}
-          </span>
-        )
-      })}
-    </div>
-  )
+function buildPuzzle(seed: number, category: string): Puzzle {
+  const gen = generateCrossword(CATEGORIES[category], mulberry32(seed))
+  const bounds = computeBounds(gen.grid)
+  return { solution: gen.grid, placements: gen.placed, bounds, numbers: buildNumbers(gen.grid, bounds) }
 }
 
-const STREAK_KEY = 'bombands_crossword_streak'
-type StreakData = { count: number; lastWinDate: string | null }
-
-function getStreak(): StreakData {
-  if (typeof window === 'undefined') return { count: 0, lastWinDate: null }
-  const raw = localStorage.getItem(STREAK_KEY)
-  return raw ? JSON.parse(raw) : { count: 0, lastWinDate: null }
+function emptyUserGrid({ bounds }: Puzzle): Grid {
+  const rows = bounds.maxR - bounds.minR + 1, cols = bounds.maxC - bounds.minC + 1
+  return Array.from({ length: rows }, () => Array(cols).fill(null))
 }
 
-function updateStreak(): StreakData {
-  const today = new Date().toDateString()
-  const current = getStreak()
-  if (current.lastWinDate === today) return current
-  const yesterday = new Date(Date.now() - 86400000).toDateString()
-  const next: StreakData = { count: current.lastWinDate === yesterday ? current.count + 1 : 1, lastWinDate: today }
-  localStorage.setItem(STREAK_KEY, JSON.stringify(next))
-  return next
+function isComplete({ solution, bounds }: Puzzle, grid: Grid): boolean {
+  const rows = bounds.maxR - bounds.minR + 1, cols = bounds.maxC - bounds.minC + 1
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const correct = solution[r + bounds.minR]?.[c + bounds.minC]
+      if (correct === null || correct === undefined) continue
+      if (grid[r]?.[c] !== correct) return false
+    }
+  }
+  return true
+}
+
+function dailyCategory(day: number): string {
+  return CATEGORY_KEYS[day % CATEGORY_KEYS.length]
 }
 
 const MAX_HINTS = 3
 
 export default function CrosswordPage() {
-  const [mode, setMode] = useState<'daily' | 'practice'>('daily')
+  return (
+    <ClientOnly>
+      <Crossword />
+    </ClientOnly>
+  )
+}
+
+function Crossword() {
+  const day = useDailySeed()
+  const [mode, setMode] = useState<GameMode>('daily')
   const [category, setCategory] = useState<string>(CATEGORY_KEYS[0])
-  const [solution, setSolution] = useState<(string | null)[][]>([])
-  const [placements, setPlacements] = useState<Placement[]>([])
-  const [bounds, setBounds] = useState({ minR: 0, maxR: 0, minC: 0, maxC: 0 })
-  const [numbers, setNumbers] = useState<(number | null)[][]>([])
-  const [userGrid, setUserGrid] = useState<(string | null)[][]>([])
+  const [puzzle, setPuzzle] = useState<Puzzle>(() => buildPuzzle(day, dailyCategory(day)))
+  const [userGrid, setUserGrid] = useState<Grid>(() => emptyUserGrid(puzzle))
   const [status, setStatus] = useState<'playing' | 'won'>('playing')
   const [hintsUsed, setHintsUsed] = useState(0)
   const [checkResult, setCheckResult] = useState<Set<string> | null>(null)
-  const [streak, setStreak] = useState<StreakData>({ count: 0, lastWinDate: null })
-  const [confettiKey, setConfettiKey] = useState<number | null>(null)
+  const [streak, setStreak] = useState<StreakData>(() => getStreak('crossword'))
+  const [confettiId, setConfettiId] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
-  const [copied, setCopied] = useState(false)
   const [selected, setSelected] = useState<[number, number] | null>(null)
   const [direction, setDirection] = useState<Direction>('across')
-  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({})
-  const confettiTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const justFocusedRef = useRef(false)
 
-  useEffect(() => {
-    setStreak(getStreak())
-  }, [])
+  const { solution, placements, bounds, numbers } = puzzle
+  const effectiveCategory = mode === 'daily' ? dailyCategory(day) : category
 
-  const effectiveCategory = mode === 'daily'
-    ? CATEGORY_KEYS[Math.floor(Date.now() / 86400000) % CATEGORY_KEYS.length]
-    : category
-
-  const newPuzzle = useCallback((useDaily: boolean, cat: string) => {
-    const seed = useDaily ? Math.floor(Date.now() / 86400000) : Math.floor(Math.random() * 1e9)
-    const rng = mulberry32(seed)
-    const gen = generateCrossword(CATEGORIES[cat], rng)
-    const b = computeBounds(gen.grid)
-    const rows = b.maxR - b.minR + 1, cols = b.maxC - b.minC + 1
-    setSolution(gen.grid)
-    setPlacements(gen.placed)
-    setBounds(b)
-    setNumbers(buildNumbers(gen.grid, b))
-    setUserGrid(Array.from({ length: rows }, () => Array(cols).fill(null)))
+  function startPuzzle(useDaily: boolean, cat: string) {
+    const next = buildPuzzle(useDaily ? day : Math.floor(Math.random() * 1e9), cat)
+    setPuzzle(next)
+    setUserGrid(emptyUserGrid(next))
     setStatus('playing')
     setHintsUsed(0)
     setCheckResult(null)
@@ -284,44 +268,40 @@ export default function CrosswordPage() {
     setIsPaused(false)
     setSelected(null)
     setDirection('across')
-  }, [])
+  }
 
-  useEffect(() => {
-    newPuzzle(mode === 'daily', effectiveCategory)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, category, newPuzzle])
+  function switchMode(next: GameMode) {
+    if (next === mode) return
+    setMode(next)
+    startPuzzle(next === 'daily', next === 'daily' ? dailyCategory(day) : category)
+  }
+
+  function selectCategory(cat: string) {
+    if (cat === category) return
+    setCategory(cat)
+    startPuzzle(false, cat)
+  }
+
+  const onCategoryClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const cat = e.currentTarget.dataset.category
+    if (cat) selectCategory(cat)
+  }
+
+  /** Store the player's grid and finish the game if it is now fully correct. */
+  function updateGrid(next: Grid) {
+    setUserGrid(next)
+    if (status === 'playing' && isComplete(puzzle, next)) {
+      setStatus('won')
+      if (mode === 'daily') setStreak(recordDailyResult('crossword', true))
+      setConfettiId(Date.now())
+    }
+  }
 
   useEffect(() => {
     if (status !== 'playing' || isPaused) return
     const interval = setInterval(() => setElapsed((e) => e + 1), 1000)
     return () => clearInterval(interval)
-  }, [status, solution, isPaused])
-
-  useEffect(() => {
-    if (solution.length === 0 || userGrid.length === 0) return
-    const rows = bounds.maxR - bounds.minR + 1, cols = bounds.maxC - bounds.minC + 1
-    let complete = true
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const correct = solution[r + bounds.minR]?.[c + bounds.minC]
-        if (correct === null || correct === undefined) continue
-        if (userGrid[r]?.[c] !== correct) complete = false
-      }
-    }
-    if (complete) setStatus('won')
-  }, [userGrid, solution, bounds])
-
-  useEffect(() => {
-    if (status === 'won') {
-      if (mode === 'daily') setStreak(updateStreak())
-      if (confettiTimeout.current) clearTimeout(confettiTimeout.current)
-      setConfettiKey(Date.now())
-      confettiTimeout.current = setTimeout(() => setConfettiKey(null), 8000)
-    }
-    return () => {
-      if (confettiTimeout.current) clearTimeout(confettiTimeout.current)
-    }
-  }, [status, mode])
+  }, [status, puzzle, isPaused])
 
   function cellExists(r: number, c: number): boolean {
     return !!solution[r + bounds.minR]?.[c + bounds.minC]
@@ -349,8 +329,18 @@ export default function CrosswordPage() {
     }
   }
 
+  // Cell inputs share these handlers and carry their position in data-cell="r-c".
+  function cellOf(el: HTMLElement): [number, number] {
+    const [r, c] = (el.dataset.cell ?? '0-0').split('-').map(Number)
+    return [r, c]
+  }
+  const onCellChange = (e: React.ChangeEvent<HTMLInputElement>) => handleInput(...cellOf(e.currentTarget), e.currentTarget.value)
+  const onCellKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => handleKeyDown(...cellOf(e.currentTarget), e)
+  const onCellFocus = (e: React.FocusEvent<HTMLInputElement>) => handleCellFocus(...cellOf(e.currentTarget))
+  const onCellClick = (e: React.MouseEvent<HTMLInputElement>) => handleCellClick(...cellOf(e.currentTarget))
+
   function focusCell(r: number, c: number) {
-    inputRefs.current[`${r}-${c}`]?.focus()
+    document.querySelector<HTMLInputElement>(`input[data-cell="${r}-${c}"]`)?.focus()
   }
 
   function handleCellFocus(r: number, c: number) {
@@ -374,11 +364,9 @@ export default function CrosswordPage() {
   function handleInput(r: number, c: number, raw: string) {
     if (status !== 'playing' || isPaused) return
     const v = raw.toUpperCase().replace(/[^A-Z]/, '')
-    setUserGrid((prev) => {
-      const next = prev.map((row) => [...row])
-      next[r][c] = v || null
-      return next
-    })
+    const next = userGrid.map((row) => [...row])
+    next[r][c] = v || null
+    updateGrid(next)
     setCheckResult(null)
     if (v) {
       const nextCell = findNextCell(r, c, direction)
@@ -428,18 +416,20 @@ export default function CrosswordPage() {
     setCheckResult(wrong)
   }
 
-  function useHint() {
+  function revealCell(r: number, c: number, letter: string) {
+    const next = userGrid.map((row) => [...row])
+    next[r][c] = letter
+    updateGrid(next)
+    setHintsUsed((h) => h + 1)
+  }
+
+  function giveHint() {
     if (status !== 'playing' || hintsUsed >= MAX_HINTS) return
     if (selected) {
       const [r, c] = selected
       const correct = solution[r + bounds.minR]?.[c + bounds.minC]
       if (correct && userGrid[r]?.[c] !== correct) {
-        setUserGrid((prev) => {
-          const next = prev.map((row) => [...row])
-          next[r][c] = correct
-          return next
-        })
-        setHintsUsed((h) => h + 1)
+        revealCell(r, c, correct)
         return
       }
     }
@@ -448,24 +438,16 @@ export default function CrosswordPage() {
       for (let c = 0; c < cols; c++) {
         const correct = solution[r + bounds.minR]?.[c + bounds.minC]
         if (correct && userGrid[r]?.[c] !== correct) {
-          setUserGrid((prev) => {
-            const next = prev.map((row) => [...row])
-            next[r][c] = correct
-            return next
-          })
-          setHintsUsed((h) => h + 1)
+          revealCell(r, c, correct)
           return
         }
       }
     }
   }
 
-  async function handleShare() {
+  function shareText() {
     const label = mode === 'daily' ? 'Daily' : 'Practice'
-    const text = `BOMBANDS Crossword (${label}) — Solved in ${formatTime(elapsed)}! 🎉\nPlay: ${siteUrl('/games/crossword')}`
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    return `BOMBANDS Crossword (${label}) — Solved in ${formatTime(elapsed)}! 🎉\nPlay: ${siteUrl('/games/crossword')}`
   }
 
   const acrossClues = placements
@@ -483,34 +465,15 @@ export default function CrosswordPage() {
   return (
     <main className="flex justify-center p-4 sm:p-6">
       <div className="w-full max-w-3xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
-        {confettiKey !== null && <ConfettiBurst burstKey={confettiKey} />}
+        {confettiId !== null && <Confetti key={confettiId} />}
 
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">Crossword</h1>
 
         <div className="flex gap-2 flex-wrap justify-center">
-          <button
-            onClick={() => setMode('daily')}
-            className={`px-4 py-2 rounded border transition active:scale-95 hover:brightness-110 ${
-              mode === 'daily'
-                ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-black dark:border-white'
-                : 'bg-transparent text-gray-600 dark:text-gray-300 border-gray-400 dark:border-gray-600'
-            }`}
-          >
-            Daily
-          </button>
-          <button
-            onClick={() => setMode('practice')}
-            className={`px-4 py-2 rounded border transition active:scale-95 hover:brightness-110 ${
-              mode === 'practice'
-                ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-black dark:border-white'
-                : 'bg-transparent text-gray-600 dark:text-gray-300 border-gray-400 dark:border-gray-600'
-            }`}
-          >
-            Practice
-          </button>
+          <ModeToggle mode={mode} onChange={switchMode} />
           {mode === 'practice' && (
             <button
-              onClick={() => newPuzzle(false, category)}
+              onClick={() => startPuzzle(false, category)}
               className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
             >
               New puzzle
@@ -532,7 +495,7 @@ export default function CrosswordPage() {
                 ✓ Check
               </button>
               <button
-                onClick={useHint}
+                onClick={giveHint}
                 disabled={hintsUsed >= MAX_HINTS || isPaused}
                 className="px-4 py-2 rounded bg-amber-500 text-white transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
               >
@@ -547,7 +510,8 @@ export default function CrosswordPage() {
             {CATEGORY_KEYS.map((cat) => (
               <button
                 key={cat}
-                onClick={() => setCategory(cat)}
+                data-category={cat}
+                onClick={onCategoryClick}
                 className={`px-3 py-1 rounded-full text-xs border transition ${
                   category === cat
                     ? 'bg-purple-500 text-white border-purple-500'
@@ -626,13 +590,13 @@ export default function CrosswordPage() {
                       </span>
                     )}
                     <input
-                      ref={(el) => { inputRefs.current[`${r}-${c}`] = el }}
+                      data-cell={`${r}-${c}`}
                       maxLength={1}
                       value={userGrid[r]?.[c] ?? ''}
-                      onChange={(e) => handleInput(r, c, e.target.value)}
-                      onKeyDown={(e) => handleKeyDown(r, c, e)}
-                      onFocus={() => handleCellFocus(r, c)}
-                      onClick={() => handleCellClick(r, c)}
+                      onChange={onCellChange}
+                      onKeyDown={onCellKeyDown}
+                      onFocus={onCellFocus}
+                      onClick={onCellClick}
                       disabled={status !== 'playing' || isPaused}
                       className="w-full h-full text-center font-medium uppercase bg-transparent outline-none text-sm text-gray-900 dark:text-white"
                     />
@@ -659,12 +623,7 @@ export default function CrosswordPage() {
         </div>
 
         {status === 'won' && (
-          <button
-            onClick={handleShare}
-            className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold transition active:scale-95 hover:brightness-110"
-          >
-            {copied ? 'Copied!' : 'Share Results'}
-          </button>
+          <ShareButton getText={shareText} />
         )}
       </div>
     </main>
