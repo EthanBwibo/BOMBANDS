@@ -6,6 +6,7 @@ import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
+import LiveRegion, { useAnnouncer } from '@/components/game/LiveRegion'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
@@ -49,13 +50,58 @@ const KEYBOARD_ROWS = [
   ['enter', 'z', 'x', 'c', 'v', 'b', 'n', 'm', 'backspace'],
 ]
 
-function buildShareText(guesses: string[], target: string, mode: GameMode, hard: boolean): string {
-  const emojiMap: Record<LetterStatus, string> = {
-    correct: '🟩',
-    present: '🟨',
-    absent: '⬛',
-    empty: '⬜',
+const COLORBLIND_KEY = 'bombands_wordle_colorblind'
+
+type Palette = 'standard' | 'colorblind'
+
+// Text colours chosen for contrast: dark letters on the light tiles, white on the dark ones.
+// The colour-blind palette swaps green/yellow for orange/blue, which most colour-blind players can tell apart.
+const TILE_COLORS: Record<Palette, Record<LetterStatus, string>> = {
+  standard: {
+    correct: 'bg-green-700 text-white border-green-700',
+    present: 'bg-yellow-400 text-gray-900 border-yellow-400',
+    absent: 'bg-gray-600 text-white border-gray-600',
+    empty: 'bg-transparent border-gray-300',
+  },
+  colorblind: {
+    correct: 'bg-orange-500 text-gray-900 border-orange-500',
+    present: 'bg-sky-400 text-gray-900 border-sky-400',
+    absent: 'bg-gray-600 text-white border-gray-600',
+    empty: 'bg-transparent border-gray-300',
+  },
+}
+
+const SHARE_EMOJI: Record<Palette, Record<LetterStatus, string>> = {
+  standard: { correct: '🟩', present: '🟨', absent: '⬛', empty: '⬜' },
+  colorblind: { correct: '🟧', present: '🟦', absent: '⬛', empty: '⬜' },
+}
+
+const SPOKEN: Record<LetterStatus, string> = {
+  correct: 'correct',
+  present: 'in the word, wrong spot',
+  absent: 'not in the word',
+  empty: 'empty',
+}
+
+/** "CRANE: C correct, R not in the word, …" for screen readers. */
+function describeGuess(guess: string, target: string): string {
+  const result = evaluateGuess(guess, target)
+  return `${guess.toUpperCase()}: ${guess
+    .split('')
+    .map((letter, i) => `${letter.toUpperCase()} ${SPOKEN[result[i]]}`)
+    .join(', ')}`
+}
+
+function loadColorblind(): boolean {
+  try {
+    return localStorage.getItem(COLORBLIND_KEY) === '1'
+  } catch {
+    return false
   }
+}
+
+function buildShareText(guesses: string[], target: string, mode: GameMode, hard: boolean, palette: Palette): string {
+  const emojiMap = SHARE_EMOJI[palette]
   const grid = guesses
     .map((guess) =>
       evaluateGuess(guess, target)
@@ -87,6 +133,9 @@ function Wordle() {
   const [status, setStatus] = useState<Status>(() => statusOf(guesses, target))
   const [message, setMessage] = useState('')
   const [hardMode, setHardMode] = useState(loadHardMode)
+  const [colorblind, setColorblind] = useState(loadColorblind)
+  const palette: Palette = colorblind ? 'colorblind' : 'standard'
+  const { message: spoken, announce } = useAnnouncer()
   const [shakeRow, setShakeRow] = useState(false)
   const stats = useGameStats('wordle')
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
@@ -117,6 +166,16 @@ function Wordle() {
   function newPracticeWord(exclude?: string) {
     setTarget(randomAnswer(exclude))
     resetBoard()
+  }
+
+  function toggleColorblind() {
+    const next = !colorblind
+    setColorblind(next)
+    try {
+      localStorage.setItem(COLORBLIND_KEY, next ? '1' : '0')
+    } catch {
+      // Not remembered: private browsing.
+    }
   }
 
   function toggleHardMode() {
@@ -169,6 +228,13 @@ function Wordle() {
     setGuesses(newGuesses)
     setCurrentGuess('')
     setMessage('')
+    const outcome =
+      currentGuess === target
+        ? ` You got it in ${newGuesses.length}!`
+        : newGuesses.length === MAX_GUESSES
+          ? ` Out of guesses. The word was ${target.toUpperCase()}.`
+          : ` ${MAX_GUESSES - newGuesses.length} guesses left.`
+    announce(describeGuess(currentGuess, target) + '.' + outcome)
 
     if (currentGuess === target) {
       finishGame(true, newGuesses.length)
@@ -176,7 +242,7 @@ function Wordle() {
       finishGame(false, newGuesses.length)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- finishGame only reads `mode` and `hardMode`, listed here
-  }, [currentGuess, guesses, target, status, hardMode, mode])
+  }, [currentGuess, guesses, target, status, hardMode, mode, announce])
 
   const handleKey = useCallback(
     (key: string) => {
@@ -220,12 +286,7 @@ function Wordle() {
     })
   })
 
-  const statusColor: Record<LetterStatus, string> = {
-    correct: 'bg-green-500 text-white border-green-500',
-    present: 'bg-yellow-500 text-white border-yellow-500',
-    absent: 'bg-gray-600 text-white border-gray-600',
-    empty: 'bg-transparent border-gray-300',
-  }
+  const statusColor = TILE_COLORS[palette]
 
   // ── Render ─────────────────────────────────────────────
   return (
@@ -237,6 +298,7 @@ function Wordle() {
           autoCapitalize="off"
           autoCorrect="off"
           autoComplete="off"
+          aria-label="Type your guess"
           className="absolute opacity-0 w-0 h-0"
           onKeyDown={(e) => {
             e.preventDefault()
@@ -259,7 +321,7 @@ function Wordle() {
           {mode === 'practice' && status !== 'playing' && (
             <button
               onClick={() => newPracticeWord(target)}
-              className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
+              className="px-4 py-2 rounded bg-blue-600 text-white transition active:scale-95 hover:brightness-110"
             >
               New word
             </button>
@@ -281,6 +343,16 @@ function Wordle() {
           {!canToggleHard && <span className="text-xs">(locked until this game ends)</span>}
         </label>
 
+        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer -mt-2 sm:-mt-4">
+          <input
+            type="checkbox"
+            checked={colorblind}
+            onChange={toggleColorblind}
+            className="accent-orange-500 w-4 h-4"
+          />
+          Colour-blind colours (orange and blue)
+        </label>
+
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
           {mode === 'daily' && <p>🔥 Streak: {stats.currentStreak}</p>}
           <p>
@@ -288,7 +360,7 @@ function Wordle() {
           </p>
         </div>
 
-        <div onClick={() => hiddenInputRef.current?.focus()} className="flex flex-col gap-1">
+        <div onClick={() => hiddenInputRef.current?.focus()} className="flex flex-col gap-1" role="group" aria-label="Guesses">
           {Array.from({ length: MAX_GUESSES }).map((_, row) => {
             const guess = guesses[row]
             const isCurrentRow = row === guesses.length
@@ -302,14 +374,24 @@ function Wordle() {
             return (
               <div
                 key={row}
+                role="img"
+                aria-label={
+                  guess
+                    ? `Guess ${row + 1}, ${describeGuess(guess, target)}`
+                    : isCurrentRow && status === 'playing'
+                      ? `Guess ${row + 1}, typing: ${currentGuess.toUpperCase() || 'empty'}`
+                      : `Guess ${row + 1}, empty`
+                }
                 className={`flex gap-1 ${isCurrentRow && shakeRow ? 'shake' : ''}`}
               >
                 {letters.map((letter, col) => (
                   <div
                     key={col}
                     style={evalResult ? { animationDelay: `${col * 150}ms` } : undefined}
-                    className={`w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center border-2 text-lg sm:text-xl font-bold uppercase text-gray-900 dark:text-white ${
-                      evalResult ? `${statusColor[evalResult[col]]} tile-flip` : 'border-gray-400 dark:border-gray-600'
+                    className={`w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center border-2 text-lg sm:text-xl font-bold uppercase ${
+                      evalResult
+                        ? `${statusColor[evalResult[col]]} tile-flip`
+                        : 'border-gray-400 dark:border-gray-600 text-gray-900 dark:text-white'
                     }`}
                   >
                     {letter.trim()}
@@ -320,7 +402,7 @@ function Wordle() {
           })}
         </div>
 
-        {message && <p role="alert" className="text-red-500 text-sm">{message}</p>}
+        {message && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{message}</p>}
         {status === 'won' && (
           <p className="win-pop text-green-600 dark:text-green-400 font-bold text-lg">You got it! 🎉</p>
         )}
@@ -331,7 +413,7 @@ function Wordle() {
         )}
 
         {(status === 'won' || status === 'lost') && (
-          <ShareButton getText={() => buildShareText(guesses, target, mode, hardMode)} />
+          <ShareButton getText={() => buildShareText(guesses, target, mode, hardMode, palette)} />
         )}
 
         <div className="flex flex-col gap-1 mt-2 w-full">
@@ -341,6 +423,15 @@ function Wordle() {
                 <button
                   key={key}
                   onClick={() => handleKey(key)}
+                  aria-label={
+                    key === 'backspace'
+                      ? 'Delete letter'
+                      : key === 'enter'
+                        ? 'Enter guess'
+                        : keyStatuses[key]
+                          ? `${key.toUpperCase()}, ${SPOKEN[keyStatuses[key]]}`
+                          : key.toUpperCase()
+                  }
                   className={`px-1.5 sm:px-2 py-2.5 sm:py-3 rounded text-[10px] sm:text-xs font-semibold uppercase border border-gray-400 dark:border-gray-600 transition active:scale-90 hover:brightness-125 ${
                     key === 'enter' || key === 'backspace'
                       ? 'px-2.5 sm:px-3 bg-gray-300 text-gray-900 dark:bg-gray-700 dark:text-white'
@@ -355,6 +446,7 @@ function Wordle() {
             </div>
           ))}
         </div>
+        <LiveRegion message={spoken} />
         <ResultModal
           game="wordle"
           open={statsOpen}
@@ -367,7 +459,7 @@ function Wordle() {
                 : null
           }
           highlightGuess={status === 'won' ? guesses.length : null}
-          shareText={status !== 'playing' ? () => buildShareText(guesses, target, mode, hardMode) : undefined}
+          shareText={status !== 'playing' ? () => buildShareText(guesses, target, mode, hardMode, palette) : undefined}
           playAgain={
             status === 'playing'
               ? null

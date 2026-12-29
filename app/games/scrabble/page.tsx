@@ -5,6 +5,7 @@ import { siteUrl } from '@/lib/basePath'
 import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ShareButton from '@/components/game/ShareButton'
+import LiveRegion, { useAnnouncer } from '@/components/game/LiveRegion'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { isRealWord } from '@/lib/game/dictionary'
 import { recordResult } from '@/lib/stats'
@@ -64,9 +65,13 @@ const BONUS: Record<string, BonusType> = {}
   ([r, c]) => (BONUS[`${r}-${c}`] = 'DL')
 )
 
+const BONUS_NAMES: Record<BonusType, string> = {
+  TW: 'triple word', DW: 'double word', TL: 'triple letter', DL: 'double letter',
+}
+
 const BONUS_STYLES: Record<BonusType, string> = {
-  TW: 'bg-red-200 dark:bg-red-900/40 text-red-700 dark:text-red-400',
-  DW: 'bg-pink-200 dark:bg-pink-900/40 text-pink-700 dark:text-pink-400',
+  TW: 'bg-red-200 dark:bg-red-900/40 text-red-800 dark:text-red-300',
+  DW: 'bg-pink-200 dark:bg-pink-900/40 text-pink-800 dark:text-pink-300',
   TL: 'bg-blue-200 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400',
   DL: 'bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-400',
 }
@@ -113,6 +118,7 @@ function Scrabble() {
   const [finishedScore, setFinishedScore] = useState<number | null>(null)
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [lastWord, setLastWord] = useState<{ words: string[]; points: number } | null>(null)
+  const { message: spoken, announce } = useAnnouncer()
   const usedRackIndices = new Set(pendingTiles.map((t) => t.rackIndex))
   // Keyboard cursor: typed letters go here, then it moves across or down.
   const [cursor, setCursor] = useState<Cell | null>(null)
@@ -417,6 +423,7 @@ function Scrabble() {
     const newTotal = totalScore + roundScore
     setTotalScore(newTotal)
     setLastWord({ words: wordTexts.map((w) => w.toUpperCase()), points: roundScore })
+    announce(`${wordTexts.map((w) => w.toUpperCase()).join(', ')} scored ${roundScore}. Total ${newTotal}.`)
 
     const remaining = rack.filter((_, i) => !usedRackIndices.has(i))
     const newTiles = bag.slice(0, pendingTiles.length)
@@ -478,7 +485,7 @@ function Scrabble() {
           <p title="Tiles left to draw">🎒 {bag.length} left</p>
           <button
             onClick={newRound}
-            className="px-3 py-1.5 rounded bg-blue-500 text-white text-xs transition active:scale-95 hover:brightness-110"
+            className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs transition active:scale-95 hover:brightness-110"
           >
             New round
           </button>
@@ -504,7 +511,15 @@ function Scrabble() {
                 <button
                   key={`${r}-${c}`}
                   onClick={() => onSquareClick(r, c)}
-                  aria-label={isCursor ? `Cursor, typing ${cursorDir === 'h' ? 'across' : 'down'}` : undefined}
+                  aria-label={`Row ${r + 1}, column ${c + 1}: ${
+                    tile
+                      ? `${tile.letter.toUpperCase()}, ${LETTER_VALUES[tile.letter]} points${isPending ? ', just placed' : ''}`
+                      : bonus
+                        ? BONUS_NAMES[bonus]
+                        : isCenter
+                          ? 'centre star'
+                          : 'empty'
+                  }${isCursor ? `. Cursor, typing ${cursorDir === 'h' ? 'across' : 'down'}` : ''}`}
                   onDoubleClick={() => returnSingleTile(r, c)}
                   title={isPending ? 'Double-click to return to rack' : undefined}
                   className={`w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center relative text-[10px] sm:text-xs font-bold uppercase border transition ${
@@ -543,7 +558,7 @@ function Scrabble() {
           )}
         </div>
 
-        {message && <p className="text-red-500 text-sm text-center max-w-sm">{message}</p>}
+        {message && <p role="alert" className="text-red-600 dark:text-red-400 text-sm text-center max-w-sm">{message}</p>}
         {isValidating && <p className="text-gray-500 dark:text-gray-400 text-sm">Checking words...</p>}
 
         <div className="flex gap-2 flex-wrap justify-center">
@@ -565,7 +580,7 @@ function Scrabble() {
             onClick={shuffleRack}
             disabled={pendingTiles.length > 0}
             title={pendingTiles.length > 0 ? 'Recall placed tiles first' : 'Shuffle rack'}
-            className="px-4 py-2 rounded bg-purple-500 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded bg-purple-600 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             🔀 Shuffle
           </button>
@@ -579,7 +594,7 @@ function Scrabble() {
                   ? 'The bag is empty'
                   : 'Swap tiles from your rack for new ones from the bag'
             }
-            className="px-4 py-2 rounded bg-teal-600 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded bg-teal-700 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             🔁 Swap
           </button>
@@ -595,7 +610,7 @@ function Scrabble() {
             <button
               onClick={confirmSwap}
               disabled={swapPicks.size === 0 || swapPicks.size > bag.length}
-              className="px-3 py-1.5 rounded bg-teal-600 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded bg-teal-700 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Swap {swapPicks.size || ''}
             </button>
@@ -624,9 +639,9 @@ function Scrabble() {
                 disabled={isUsed}
                 className={`relative w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-lg text-lg sm:text-xl font-bold uppercase border-2 shadow-md transition active:scale-90 ${
                   isUsed
-                    ? 'bg-gray-200 dark:bg-gray-800 border-gray-300 dark:border-gray-700 text-gray-400 dark:text-gray-600 opacity-40 cursor-not-allowed'
+                    ? 'bg-gray-200 dark:bg-gray-800 border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 opacity-40 cursor-not-allowed'
                     : isPicked
-                    ? 'bg-teal-500 border-teal-700 text-white -translate-y-1'
+                    ? 'bg-teal-700 border-teal-900 text-white -translate-y-1'
                     : selectedRackIndex === i
                     ? 'bg-blue-400 border-blue-600 text-white scale-110'
                     : 'bg-amber-100 dark:bg-amber-900/70 border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:brightness-105'
@@ -640,9 +655,10 @@ function Scrabble() {
             )
           })}
         </div>
-        <p className="text-xs text-gray-400 dark:text-gray-600">
+        <p className="text-xs text-gray-600 dark:text-gray-400">
           Tap a tile, then a board square. Or click a square and type: Space turns across/down, Enter submits, Backspace takes back a tile. Stuck? 🔁 Swap trades rack tiles for new ones. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
         </p>
+        <LiveRegion message={spoken} />
         <ResultModal
           game="scrabble"
           open={statsOpen}
