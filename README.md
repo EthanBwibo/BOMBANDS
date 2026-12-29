@@ -14,7 +14,7 @@ BOMBANDS started as our GitHub Workflow mini-project and grew into a full puzzle
 Crossword, Word Search, Sudoku, Wordle, Scrabble and Hangman.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home page in dark mode, showing played-today badges and streaks on the game tiles" width="640">
+  <img src="docs/screenshots/home.png" alt="Home page in dark mode: the PLAY letter tiles over the game cards, with played-today badges and streaks" width="640">
 </p>
 
 ## Features
@@ -52,9 +52,9 @@ Crossword, Word Search, Sudoku, Wordle, Scrabble and Hangman.
 
 | Crossword | Word Search | Sudoku |
 |:-:|:-:|:-:|
-| <img src="docs/screenshots/crossword.png" alt="Crossword in practice mode with clues" width="300"> | <img src="docs/screenshots/wordsearch.png" alt="Word Search daily puzzle with GUITAR found" width="260"> | <img src="docs/screenshots/sudoku.png" alt="Sudoku board with notes in a square" width="240"> |
+| <img src="docs/screenshots/crossword.png" alt="Daily crossword on Git and GitHub, with DEPLOY, MERGE and COMMIT filled in" width="300"> | <img src="docs/screenshots/wordsearch.png" alt="Word Search daily puzzle with ANCHOR and CORAL found" width="260"> | <img src="docs/screenshots/sudoku.png" alt="Sudoku board with notes in a square and hints filled in" width="240"> |
 | **Wordle** | **Scrabble** | **Hangman** |
-| <img src="docs/screenshots/wordle.png" alt="Wordle game three guesses in" width="200"> | <img src="docs/screenshots/scrabble.png" alt="Scrabble board with RAIN placed across the centre" width="300"> | <img src="docs/screenshots/hangman.png" alt="Hangman game part-way through" width="220"> |
+| <img src="docs/screenshots/wordle.png" alt="Wordle practice game three guesses in" width="200"> | <img src="docs/screenshots/scrabble.png" alt="Scrabble board with TRICE played across the centre" width="300"> | <img src="docs/screenshots/hangman.png" alt="Hangman daily game part-way through" width="220"> |
 
 ## Tech stack
 
