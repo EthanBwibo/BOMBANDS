@@ -14,15 +14,42 @@ export function useIsClient(): boolean {
  * randomness and saved progress, none of which exist when the static page is
  * built, so they are mounted on the client with that state ready from the
  * first render.
+ *
+ * `fallback` is what the static page shows until then: a game passes an empty
+ * copy of its own layout, so the page paints at once and the game takes over in
+ * the same place. It is hidden from screen readers and can't be used; a
+ * "Loading" status is announced instead.
  */
-export default function ClientOnly({ children }: { children: React.ReactNode }) {
+export default function ClientOnly({
+  children,
+  fallback,
+  label = 'game',
+}: {
+  children: React.ReactNode
+  fallback?: React.ReactNode
+  /** Named in the loading status, e.g. "Loading Wordle…". */
+  label?: string
+}) {
   const isClient = useIsClient()
-  if (!isClient) {
+  if (isClient) return <>{children}</>
+  if (!fallback) {
     return (
       <main className="flex justify-center p-6">
         <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>
       </main>
     )
   }
-  return <>{children}</>
+  return (
+    <>
+      <p role="status" className="sr-only">
+        Loading {label}…
+      </p>
+      <div aria-hidden="true" inert>
+        {fallback}
+      </div>
+    </>
+  )
 }
+
+/** Does nothing: for the buttons in a loading skeleton, which can't be used. */
+export const noop = () => {}
