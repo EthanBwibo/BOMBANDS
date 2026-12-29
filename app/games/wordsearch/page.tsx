@@ -2,6 +2,13 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { siteUrl } from '@/lib/basePath'
+import ClientOnly from '@/components/game/ClientOnly'
+import Confetti from '@/components/game/Confetti'
+import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
+import ShareButton from '@/components/game/ShareButton'
+import { formatTime } from '@/lib/game/format'
+import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
+import { useDailySeed } from '@/lib/game/useDailySeed'
 
 type Puzzle = {
   theme: string
@@ -68,9 +75,8 @@ const PUZZLES: Puzzle[] = [
   },
 ]
 
-function getDailyPuzzle(): Puzzle {
-  const daysSinceEpoch = Math.floor(Date.now() / 86400000)
-  return PUZZLES[daysSinceEpoch % PUZZLES.length]
+function getDailyPuzzle(day: number): Puzzle {
+  return PUZZLES[day % PUZZLES.length]
 }
 
 function getRandomPuzzle(exclude?: Puzzle): Puzzle {
@@ -104,56 +110,6 @@ function cellKey(cell: Cell): string {
   return `${cell[0]}-${cell[1]}`
 }
 
-function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
-
-const CONFETTI_EMOJIS = ['🎉', '🎊', '✨', '⭐', '🎈']
-
-function ConfettiBurst({ burstKey }: { burstKey: number }) {
-  const pieces = Array.from({ length: 250 })
-  return (
-    <div key={burstKey} className="pointer-events-none fixed inset-0 overflow-hidden z-50">
-      {pieces.map((_, i) => {
-        const emoji = CONFETTI_EMOJIS[i % CONFETTI_EMOJIS.length]
-        const left = Math.random() * 100
-        const delay = Math.random() * 0.8
-        const duration = 3 + Math.random() * 3
-        return (
-          <span
-            key={i}
-            className="absolute top-0 text-2xl confetti-piece"
-            style={{ left: `${left}%`, animationDelay: `${delay}s`, animationDuration: `${duration}s` }}
-          >
-            {emoji}
-          </span>
-        )
-      })}
-    </div>
-  )
-}
-
-const STREAK_KEY = 'bombands_wordsearch_streak'
-type StreakData = { count: number; lastWinDate: string | null }
-
-function getStreak(): StreakData {
-  if (typeof window === 'undefined') return { count: 0, lastWinDate: null }
-  const raw = localStorage.getItem(STREAK_KEY)
-  return raw ? JSON.parse(raw) : { count: 0, lastWinDate: null }
-}
-
-function updateStreak(): StreakData {
-  const today = new Date().toDateString()
-  const current = getStreak()
-  if (current.lastWinDate === today) return current
-  const yesterday = new Date(Date.now() - 86400000).toDateString()
-  const next: StreakData = { count: current.lastWinDate === yesterday ? current.count + 1 : 1, lastWinDate: today }
-  localStorage.setItem(STREAK_KEY, JSON.stringify(next))
-  return next
-}
-
 const BEST_TIMES_KEY = 'bombands_wordsearch_besttimes'
 
 function getBestTime(theme: string): number | null {
@@ -174,8 +130,17 @@ function maybeUpdateBestTime(theme: string, seconds: number): number {
 }
 
 export default function WordSearchPage() {
-  const [mode, setMode] = useState<'daily' | 'practice'>('daily')
-  const [puzzle, setPuzzle] = useState<Puzzle>(PUZZLES[0])
+  return (
+    <ClientOnly>
+      <WordSearch />
+    </ClientOnly>
+  )
+}
+
+function WordSearch() {
+  const day = useDailySeed()
+  const [mode, setMode] = useState<GameMode>('daily')
+  const [puzzle, setPuzzle] = useState<Puzzle>(() => getDailyPuzzle(day))
   const [start, setStart] = useState<Cell | null>(null)
   const [dragEnd, setDragEnd] = useState<Cell | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -183,20 +148,13 @@ export default function WordSearchPage() {
   const [foundCells, setFoundCells] = useState<Set<string>>(new Set())
   const [shakeCell, setShakeCell] = useState<Cell | null>(null)
   const [status, setStatus] = useState<'playing' | 'won'>('playing')
-  const [streak, setStreak] = useState<StreakData>({ count: 0, lastWinDate: null })
-  const [confettiKey, setConfettiKey] = useState<number | null>(null)
+  const [streak, setStreak] = useState<StreakData>(() => getStreak('wordsearch'))
+  const [confettiId, setConfettiId] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(0)
-  const [bestTime, setBestTime] = useState<number | null>(null)
-  const [copied, setCopied] = useState(false)
-  const confettiTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [bestTime, setBestTime] = useState<number | null>(() => getBestTime(puzzle.theme))
   const gridRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    setStreak(getStreak())
-  }, [])
-
-  useEffect(() => {
-    const next = mode === 'daily' ? getDailyPuzzle() : getRandomPuzzle()
+  function startPuzzle(next: Puzzle) {
     setPuzzle(next)
     setBestTime(getBestTime(next.theme))
     setStart(null)
@@ -205,7 +163,13 @@ export default function WordSearchPage() {
     setFoundCells(new Set())
     setStatus('playing')
     setElapsed(0)
-  }, [mode])
+  }
+
+  function switchMode(next: GameMode) {
+    if (next === mode) return
+    setMode(next)
+    startPuzzle(next === 'daily' ? getDailyPuzzle(day) : getRandomPuzzle())
+  }
 
   // Timer
   useEffect(() => {
@@ -213,26 +177,6 @@ export default function WordSearchPage() {
     const interval = setInterval(() => setElapsed((e) => e + 1), 1000)
     return () => clearInterval(interval)
   }, [status, puzzle])
-
-  useEffect(() => {
-    if (puzzle.words.length > 0 && foundWords.size === puzzle.words.length) {
-      setStatus('won')
-    }
-  }, [foundWords, puzzle])
-
-  useEffect(() => {
-    if (status === 'won') {
-      if (mode === 'daily') setStreak(updateStreak())
-      const best = maybeUpdateBestTime(puzzle.theme, elapsed)
-      setBestTime(best)
-      if (confettiTimeout.current) clearTimeout(confettiTimeout.current)
-      setConfettiKey(Date.now())
-      confettiTimeout.current = setTimeout(() => setConfettiKey(null), 8000)
-    }
-    return () => {
-      if (confettiTimeout.current) clearTimeout(confettiTimeout.current)
-    }
-  }, [status, mode, puzzle, elapsed])
 
   const evaluateSelection = useCallback(
     (from: Cell, to: Cell) => {
@@ -254,7 +198,14 @@ export default function WordSearchPage() {
       const match = puzzle.words.find((w) => (w === forward || w === backward) && !foundWords.has(w))
 
       if (match) {
-        setFoundWords((prev) => new Set(prev).add(match))
+        const nextFound = new Set(foundWords).add(match)
+        setFoundWords(nextFound)
+        if (nextFound.size === puzzle.words.length) {
+          setStatus('won')
+          if (mode === 'daily') setStreak(recordDailyResult('wordsearch', true))
+          setBestTime(maybeUpdateBestTime(puzzle.theme, elapsed))
+          setConfettiId(Date.now())
+        }
         setFoundCells((prev) => {
           const next = new Set(prev)
           line.forEach((c) => next.add(cellKey(c)))
@@ -267,7 +218,7 @@ export default function WordSearchPage() {
       setStart(null)
       setDragEnd(null)
     },
-    [puzzle, foundWords]
+    [puzzle, foundWords, mode, elapsed]
   )
 
   const handlePointerDown = useCallback(
@@ -319,12 +270,9 @@ export default function WordSearchPage() {
     }
   }, [dragging, start, dragEnd, cellFromPoint, evaluateSelection])
 
-  async function handleShare() {
+  function shareText() {
     const label = mode === 'daily' ? 'Daily' : 'Practice'
-    const text = `BOMBANDS Word Search (${label}) — Found all ${puzzle.words.length} words in ${formatTime(elapsed)}! 🎉\nPlay: ${siteUrl('/games/wordsearch')}`
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    return `BOMBANDS Word Search (${label}) — Found all ${puzzle.words.length} words in ${formatTime(elapsed)}! 🎉\nPlay: ${siteUrl('/games/wordsearch')}`
   }
 
   const trailCells = start && dragEnd ? getLine(start, dragEnd) : null
@@ -333,44 +281,15 @@ export default function WordSearchPage() {
   return (
     <main className="flex justify-center p-4 sm:p-6">
       <div className="w-full max-w-lg flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
-        {confettiKey !== null && <ConfettiBurst burstKey={confettiKey} />}
+        {confettiId !== null && <Confetti key={confettiId} />}
 
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">Word Search</h1>
 
         <div className="flex gap-2 flex-wrap justify-center">
-          <button
-            onClick={() => setMode('daily')}
-            className={`px-4 py-2 rounded border transition active:scale-95 hover:brightness-110 ${
-              mode === 'daily'
-                ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-black dark:border-white'
-                : 'bg-transparent text-gray-600 dark:text-gray-300 border-gray-400 dark:border-gray-600'
-            }`}
-          >
-            Daily
-          </button>
-          <button
-            onClick={() => setMode('practice')}
-            className={`px-4 py-2 rounded border transition active:scale-95 hover:brightness-110 ${
-              mode === 'practice'
-                ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-black dark:border-white'
-                : 'bg-transparent text-gray-600 dark:text-gray-300 border-gray-400 dark:border-gray-600'
-            }`}
-          >
-            Practice
-          </button>
+          <ModeToggle mode={mode} onChange={switchMode} />
           {mode === 'practice' && status === 'won' && (
             <button
-              onClick={() => {
-                const next = getRandomPuzzle(puzzle)
-                setPuzzle(next)
-                setBestTime(getBestTime(next.theme))
-                setStart(null)
-                setDragEnd(null)
-                setFoundWords(new Set())
-                setFoundCells(new Set())
-                setStatus('playing')
-                setElapsed(0)
-              }}
+              onClick={() => startPuzzle(getRandomPuzzle(puzzle))}
               className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
             >
               New puzzle
@@ -447,12 +366,7 @@ export default function WordSearchPage() {
             <p className="win-pop text-green-600 dark:text-green-400 font-bold text-lg">
               All found in {formatTime(elapsed)}! 🎉
             </p>
-            <button
-              onClick={handleShare}
-              className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold transition active:scale-95 hover:brightness-110"
-            >
-              {copied ? 'Copied!' : 'Share Results'}
-            </button>
+            <ShareButton getText={shareText} />
           </>
         )}
       </div>
