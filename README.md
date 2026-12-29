@@ -118,6 +118,21 @@ Open http://localhost:3000. Every game works straight away.
 | `npm run lint` | Run ESLint |
 | `npm run build` | Type-check and build the static site into `out/` |
 
+### Measuring performance
+
+Run Lighthouse a few times and take the median:
+
+```bash
+npx lighthouse https://bombands.vercel.app/ --chrome-flags="--headless=new --disable-features=SkiaGraphite"
+```
+
+On Windows, headless Chrome draws pages with its new Graphite renderer. In a fresh Lighthouse
+profile, Graphite first has to compile a GPU pipeline for every kind of drawing on the page, with
+no cache. On the home page that can block the main thread for up to half a second, which Lighthouse
+reports as 1–2 s of blocking time. Visitors should pay far less, since a real GPU compiles quickly
+and the browser caches the pipelines between visits. `--disable-features=SkiaGraphite` switches to
+the older renderer, which doesn't have this cost, so the scores reflect the page itself.
+
 ## Deployment
 
 The site deploys to Vercel from `main`, and each pull request gets its own preview.
