@@ -9,6 +9,7 @@ import ShareButton from '@/components/game/ShareButton'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
+import { isStringArray, loadDailyProgress, saveDailyProgress } from '@/lib/game/dailyProgress'
 
 const MAX_WRONG = 6
 
@@ -40,6 +41,25 @@ const KEYBOARD_ROWS = [
   ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
   ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
 ]
+
+type Status = 'playing' | 'won' | 'lost'
+type DailySave = { letters: string[]; hints: number }
+
+const isDailySave = (v: unknown): v is DailySave =>
+  typeof v === 'object' && v !== null &&
+  isStringArray((v as DailySave).letters) && typeof (v as DailySave).hints === 'number'
+
+function statusOf(target: string, letters: Set<string>, hints: number): Status {
+  if (target.split('').every((l) => letters.has(l))) return 'won'
+  const wrong = [...letters].filter((l) => !target.includes(l)).length
+  return wrong + hints >= MAX_WRONG ? 'lost' : 'playing'
+}
+
+/** Today's daily progress, so a refresh resumes the game. */
+function savedDaily(day: number): { letters: Set<string>; hints: number } {
+  const saved = loadDailyProgress('hangman', day, isDailySave)
+  return { letters: new Set(saved?.letters ?? []), hints: saved?.hints ?? 0 }
+}
 
 function getDailyEntry(day: number) {
   return WORDS[day % WORDS.length]
@@ -95,9 +115,9 @@ function Hangman() {
   const day = useDailySeed()
   const [mode, setMode] = useState<GameMode>('daily')
   const [entry, setEntry] = useState(() => getDailyEntry(day))
-  const [guessedLetters, setGuessedLetters] = useState<Set<string>>(new Set())
-  const [hintsUsed, setHintsUsed] = useState(0)
-  const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing')
+  const [guessedLetters, setGuessedLetters] = useState<Set<string>>(() => savedDaily(day).letters)
+  const [hintsUsed, setHintsUsed] = useState(() => savedDaily(day).hints)
+  const [status, setStatus] = useState<Status>(() => statusOf(entry.word, guessedLetters, hintsUsed))
   const [shake, setShake] = useState(false)
   const stats = useGameStats('hangman')
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
@@ -111,22 +131,28 @@ function Hangman() {
     hiddenInputRef.current?.focus()
   }, [])
 
+  useEffect(() => {
+    if (mode === 'daily') saveDailyProgress('hangman', day, { letters: [...guessedLetters], hints: hintsUsed })
+  }, [mode, day, guessedLetters, hintsUsed])
+
   const wrongCount = [...guessedLetters].filter((l) => !target.includes(l)).length
   const livesUsed = wrongCount + hintsUsed
   const livesLeft = MAX_WRONG - livesUsed
 
-  function startRound(next: { word: string; category: string }) {
+  function startRound(next: { word: string; category: string }, progress = { letters: new Set<string>(), hints: 0 }) {
     closeStats()
     setEntry(next)
-    setGuessedLetters(new Set())
-    setHintsUsed(0)
-    setStatus('playing')
+    setGuessedLetters(progress.letters)
+    setHintsUsed(progress.hints)
+    setStatus(statusOf(next.word, progress.letters, progress.hints))
   }
 
   function switchMode(next: GameMode) {
     if (next === mode) return
     setMode(next)
-    startRound(next === 'daily' ? getDailyEntry(day) : getRandomEntry())
+    // Daily comes back exactly as it was left.
+    if (next === 'daily') startRound(getDailyEntry(day), savedDaily(day))
+    else startRound(getRandomEntry())
   }
 
   /** Apply a new set of revealed letters and hint count, ending the game if decided. */
@@ -135,10 +161,10 @@ function Hangman() {
       setGuessedLetters(letters)
       setHintsUsed(hints)
       const wrong = [...letters].filter((l) => !target.includes(l)).length
-      const won = target.split('').every((l) => letters.has(l))
-      const lost = !won && wrong + hints >= MAX_WRONG
-      if (!won && !lost) return
-      setStatus(won ? 'won' : 'lost')
+      const next = statusOf(target, letters, hints)
+      if (next === 'playing') return
+      const won = next === 'won'
+      setStatus(next)
       recordResult({
         game: 'hangman',
         mode,

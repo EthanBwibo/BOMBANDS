@@ -10,6 +10,7 @@ import ResultModal, { StatsButton, useResultModal } from '@/components/game/Resu
 import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
 import { isAllowedGuess } from '@/lib/wordle/allowed'
+import { isStringArray, loadDailyProgress, saveDailyProgress } from '@/lib/game/dailyProgress'
 import {
   MAX_GUESSES,
   WORD_LENGTH,
@@ -21,6 +22,18 @@ import {
 } from '@/lib/wordle/rules'
 
 const HARD_MODE_KEY = 'bombands_wordle_hard'
+
+type Status = 'playing' | 'won' | 'lost'
+
+function statusOf(guesses: readonly string[], target: string): Status {
+  if (guesses.includes(target)) return 'won'
+  return guesses.length >= MAX_GUESSES ? 'lost' : 'playing'
+}
+
+/** Today's daily guesses so far, so a refresh resumes the game. */
+function savedDailyGuesses(day: number): string[] {
+  return loadDailyProgress('wordle', day, isStringArray) ?? []
+}
 
 function loadHardMode(): boolean {
   try {
@@ -69,9 +82,9 @@ function Wordle() {
   // ── State ──────────────────────────────────────────────
   const [mode, setMode] = useState<GameMode>('daily')
   const [target, setTarget] = useState(() => dailyAnswer(day))
-  const [guesses, setGuesses] = useState<string[]>([])
+  const [guesses, setGuesses] = useState<string[]>(() => savedDailyGuesses(day))
   const [currentGuess, setCurrentGuess] = useState('')
-  const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing')
+  const [status, setStatus] = useState<Status>(() => statusOf(guesses, target))
   const [message, setMessage] = useState('')
   const [hardMode, setHardMode] = useState(loadHardMode)
   const [shakeRow, setShakeRow] = useState(false)
@@ -84,6 +97,10 @@ function Wordle() {
   const canToggleHard = guesses.length === 0 || status !== 'playing'
 
   // ── Effects ────────────────────────────────────────────
+  useEffect(() => {
+    if (mode === 'daily') saveDailyProgress('wordle', day, guesses)
+  }, [mode, day, guesses])
+
   useEffect(() => {
     hiddenInputRef.current?.focus()
   }, [])
@@ -117,7 +134,15 @@ function Wordle() {
     if (next === mode) return
     setMode(next)
     resetBoard()
-    setTarget(next === 'daily' ? dailyAnswer(day) : randomAnswer())
+    if (next === 'daily') {
+      // Back to today's daily, exactly as it was left.
+      const saved = savedDailyGuesses(day)
+      setTarget(dailyAnswer(day))
+      setGuesses(saved)
+      setStatus(statusOf(saved, dailyAnswer(day)))
+    } else {
+      setTarget(randomAnswer())
+    }
   }
 
   function finishGame(won: boolean, guessCount: number) {
