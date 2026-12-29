@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { siteUrl } from '@/lib/basePath'
 
 type WordEntry = { word: string; clue: string }
 type Placement = WordEntry & { row: number; col: number; dir: 'across' | 'down' }
@@ -461,7 +462,7 @@ export default function CrosswordPage() {
 
   async function handleShare() {
     const label = mode === 'daily' ? 'Daily' : 'Practice'
-    const text = `BOMBANDS Crossword (${label}) — Solved in ${formatTime(elapsed)}! 🎉\nPlay: https://is-project-2026.github.io/bombands-166488/games/crossword`
+    const text = `BOMBANDS Crossword (${label}) — Solved in ${formatTime(elapsed)}! 🎉\nPlay: ${siteUrl('/games/crossword')}`
     await navigator.clipboard.writeText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)

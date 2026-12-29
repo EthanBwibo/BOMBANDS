@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabaseClient'
+import { supabase, AUTH_UNAVAILABLE_MESSAGE } from '@/lib/supabaseClient'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -23,6 +23,10 @@ export default function LoginPage() {
     const validationError = validate()
     if (validationError) {
       setError(validationError)
+      return
+    }
+    if (!supabase) {
+      setError(AUTH_UNAVAILABLE_MESSAGE)
       return
     }
 
@@ -72,7 +76,7 @@ export default function LoginPage() {
         </form>
 
         <p className="text-sm text-center text-gray-600 dark:text-gray-400">
-          Don't have an account?{' '}
+          Don&apos;t have an account?{' '}
           <Link href="/signup" className="text-blue-600 dark:text-blue-400 hover:underline">
             Sign up
           </Link>

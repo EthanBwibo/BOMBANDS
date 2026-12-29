@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { siteUrl } from '@/lib/basePath'
 
 type Puzzle = {
   theme: string
@@ -320,7 +321,7 @@ export default function WordSearchPage() {
 
   async function handleShare() {
     const label = mode === 'daily' ? 'Daily' : 'Practice'
-    const text = `BOMBANDS Word Search (${label}) — Found all ${puzzle.words.length} words in ${formatTime(elapsed)}! 🎉\nPlay: https://is-project-2026.github.io/bombands-166488/games/wordsearch`
+    const text = `BOMBANDS Word Search (${label}) — Found all ${puzzle.words.length} words in ${formatTime(elapsed)}! 🎉\nPlay: ${siteUrl('/games/wordsearch')}`
     await navigator.clipboard.writeText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)

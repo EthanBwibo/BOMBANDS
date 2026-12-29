@@ -7,10 +7,10 @@ your play.
 
 ## Tech Stack
 
-- **Next.js** (App Router, TypeScript, statically exported for GitHub Pages)
+- **Next.js** (App Router, TypeScript, statically exported)
 - **Tailwind CSS** for styling
 - **Supabase** for authentication
-- **GitHub Actions** for CI/CD deployment to GitHub Pages
+- **Vercel** for deployment, with **GitHub Actions** checking every push and pull request builds
 
 ## Games
 
@@ -26,8 +26,8 @@ your play.
 ## Running Locally
 
 ```bash
-git clone <repo-url>
-cd bombands-166488
+git clone https://github.com/EthanBwibo/BOMBANDS
+cd BOMBANDS
 npm install
 ```
 
@@ -37,6 +37,8 @@ Create `.env.local` in the project root with your Supabase credentials:
 NEXT_PUBLIC_SUPABASE_URL=your-url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-key
 ```
+
+The Supabase variables are optional: without them every game still works and only accounts are switched off.
 
 ```bash
 npm run dev
@@ -51,6 +53,10 @@ Open http://localhost:3000
 | 166488 | Bwibo Ethan Nimrod | Repo owner / SWE |
 
 
-## Live Site
+## Deployment
 
-Deployed via GitHub Pages: (https://is-project-2026.github.io/bombands-166488/)
+The site deploys to Vercel from the `main` branch. In the Vercel project settings, add the
+same `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` variables as in `.env.local`.
+
+To host under a sub-path instead (for example GitHub Pages at `/BOMBANDS`), set
+`NEXT_PUBLIC_BASE_PATH=/BOMBANDS` at build time.

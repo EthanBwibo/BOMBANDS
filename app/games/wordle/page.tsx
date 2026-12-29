@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { siteUrl } from '@/lib/basePath'
 
 const WORD_LENGTH = 5
 const MAX_GUESSES = 6
@@ -96,7 +97,7 @@ function buildShareText(guesses: string[], target: string, mode: string): string
     .join('\n')
 
   const label = mode === 'daily' ? 'Daily' : 'Practice'
-  return `BOMBANDS Wordle (${label}) ${guesses.length}/${MAX_GUESSES}\nPlay NOW: https://is-project-2026.github.io/bombands-166488/games/wordle\n\n${grid}`
+  return `BOMBANDS Wordle (${label}) ${guesses.length}/${MAX_GUESSES}\nPlay NOW: ${siteUrl('/games/wordle')}\n\n${grid}`
 }
 
 const STREAK_KEY = 'bombands_wordle_streak'

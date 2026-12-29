@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { siteUrl } from '@/lib/basePath'
 
 type Board = (number | null)[][]
 type NotesBoard = Set<number>[][]
@@ -74,25 +75,37 @@ function fillBoard(board: Board): boolean {
 function countSolutions(board: Board, limit = 2): number {
   let count = 0
 
+  // Returns true once `limit` solutions have been found, to stop the search early.
   function solve(b: Board): boolean {
-    for (let row = 0; row < SIZE; row++) {
+    // Branch on the empty cell with the fewest candidates: this prunes the
+    // search tree far more than taking cells in reading order.
+    let best: { row: number; col: number; candidates: number[] } | null = null
+    for (let row = 0; row < SIZE && best?.candidates.length !== 0; row++) {
       for (let col = 0; col < SIZE; col++) {
-        if (b[row][col] === null) {
-          for (let num = 1; num <= 9; num++) {
-            if (isValidPlacement(b, row, col, num)) {
-              b[row][col] = num
-              if (solve(b)) {
-                // keep going to find more, unless limit hit
-              }
-              b[row][col] = null
-            }
-          }
-          return false
+        if (b[row][col] !== null) continue
+        const candidates: number[] = []
+        for (let num = 1; num <= 9; num++) {
+          if (isValidPlacement(b, row, col, num)) candidates.push(num)
+        }
+        if (!best || candidates.length < best.candidates.length) {
+          best = { row, col, candidates }
+          if (candidates.length <= 1) break
         }
       }
     }
-    count++
-    return count >= limit
+
+    if (!best) {
+      count++
+      return count >= limit
+    }
+
+    for (const num of best.candidates) {
+      b[best.row][best.col] = num
+      const limitReached = solve(b)
+      b[best.row][best.col] = null
+      if (limitReached) return true
+    }
+    return false
   }
 
   const copy = cloneBoard(board)
@@ -404,8 +417,8 @@ export default function SudokuPage() {
   async function handleShare() {
     const text =
       status === 'won'
-        ? `BOMBANDS Sudoku (${difficulty}) — Solved in ${formatTime(seconds)} with ${mistakes} mistake${mistakes === 1 ? '' : 's'}! 🎉\nPlay: https://is-project-2026.github.io/bombands-166488/games/sudoku`
-        : `BOMBANDS Sudoku (${difficulty}) — Ran out of chances at ${MAX_MISTAKES} mistakes 💀\nPlay: https://is-project-2026.github.io/bombands-166488/games/sudoku`
+        ? `BOMBANDS Sudoku (${difficulty}) — Solved in ${formatTime(seconds)} with ${mistakes} mistake${mistakes === 1 ? '' : 's'}! 🎉\nPlay: ${siteUrl('/games/sudoku')}`
+        : `BOMBANDS Sudoku (${difficulty}) — Ran out of chances at ${MAX_MISTAKES} mistakes 💀\nPlay: ${siteUrl('/games/sudoku')}`
     await navigator.clipboard.writeText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)

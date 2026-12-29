@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { siteUrl } from '@/lib/basePath'
 
 const BOARD_SIZE = 11
 const RACK_SIZE = 7
@@ -340,7 +341,7 @@ export default function ScrabblePage() {
   }
 
   async function handleShare() {
-    const text = `BOMBANDS Scrabble — Scored ${totalScore} points! 🔤\nPlay: https://is-project-2026.github.io/bombands-166488/games/scrabble`
+    const text = `BOMBANDS Scrabble — Scored ${totalScore} points! 🔤\nPlay: ${siteUrl('/games/scrabble')}`
     await navigator.clipboard.writeText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
