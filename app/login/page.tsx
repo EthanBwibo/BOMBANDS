@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase, AUTH_UNAVAILABLE_MESSAGE } from '@/lib/supabaseClient'
+import { authErrorMessage } from '@/lib/authErrors'
+import ResendConfirmation from '@/components/ResendConfirmation'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -11,6 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState(false)
 
   function validate(): string | null {
     if (!email.trim()) return 'Email is required'
@@ -32,11 +35,13 @@ export default function LoginPage() {
 
     setLoading(true)
     setError('')
+    setUnconfirmed(false)
     const { error: loginError } = await supabase.auth.signInWithPassword({ email, password })
     setLoading(false)
 
     if (loginError) {
-      setError('Incorrect email or password')
+      setError(authErrorMessage(loginError))
+      setUnconfirmed(loginError.code === 'email_not_confirmed')
       return
     }
 
@@ -64,7 +69,12 @@ export default function LoginPage() {
             className="px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
 
-          {error && <p className="text-red-500 text-sm">{error}</p>}
+          <Link href="/forgot-password" className="self-end text-sm text-blue-600 dark:text-blue-400 hover:underline">
+            Forgot password?
+          </Link>
+
+          {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
+          {unconfirmed && <ResendConfirmation email={email} />}
 
           <button
             type="submit"
