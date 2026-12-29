@@ -32,16 +32,6 @@ const LETTER_POOL: string[] = (() => {
   return pool
 })()
 
-function drawTiles(count: number): string[] {
-  const available = [...LETTER_POOL]
-  const drawn: string[] = []
-  for (let i = 0; i < count; i++) {
-    const idx = Math.floor(Math.random() * available.length)
-    drawn.push(available[idx])
-    available.splice(idx, 1)
-  }
-  return drawn
-}
 
 function shuffleArray<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -50,6 +40,12 @@ function shuffleArray<T>(arr: T[]): T[] {
     ;[a[i], a[j]] = [a[j], a[i]]
   }
   return a
+}
+
+/** A new round: a shuffled bag of all the tiles, with the first rack dealt from it. */
+function dealRound(): { rack: string[]; bag: string[] } {
+  const bag = shuffleArray(LETTER_POOL)
+  return { rack: bag.slice(0, RACK_SIZE), bag: bag.slice(RACK_SIZE) }
 }
 
 type PlacedTile = { row: number; col: number; letter: string; rackIndex: number }
@@ -97,7 +93,10 @@ export default function ScrabblePage() {
 }
 
 function Scrabble() {
-  const [rack, setRack] = useState<string[]>(() => drawTiles(RACK_SIZE))
+  const [deal] = useState(dealRound)
+  const [rack, setRack] = useState<string[]>(deal.rack)
+  // Tiles still to draw. The bag is finite, so a round ends when it and the rack are empty.
+  const [bag, setBag] = useState<string[]>(deal.bag)
   const [board, setBoard] = useState<(PlacedTile | null)[][]>(() =>
     Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null))
   )
@@ -356,7 +355,18 @@ function Scrabble() {
       return
     }
 
+    const isPending = (r: number, c: number) => pendingTiles.some((t) => t.row === r && t.col === c)
+    const firstWord = board.every((row, r) => row.every((tile, c) => !tile || isPending(r, c)))
+    if (firstWord && !isPending(CENTER, CENTER)) {
+      setMessage('The first word must cover the ★ square')
+      return
+    }
+
     const perpWords = getPerpendicularWords(main.direction)
+    if (!firstWord && perpWords.length === 0 && main.cells.every(([r, c]) => isPending(r, c))) {
+      setMessage('New words must connect to tiles already on the board')
+      return
+    }
     const allWords = [main.cells, ...perpWords]
     const wordTexts = allWords.map((cells) => cells.map(([r, c]) => board[r][c]!.letter).join(''))
 
@@ -376,25 +386,36 @@ function Scrabble() {
     setLastWord({ words: wordTexts.map((w) => w.toUpperCase()), points: roundScore })
 
     const remaining = rack.filter((_, i) => !usedRackIndices.has(i))
-    const newTiles = drawTiles(pendingTiles.length)
-    setRack([...remaining, ...newTiles])
+    const newTiles = bag.slice(0, pendingTiles.length)
+    const nextRack = [...remaining, ...newTiles]
+    setRack(nextRack)
+    setBag(bag.slice(newTiles.length))
 
     setPendingTiles([])
     setMessage('')
     setBestScore(maybeUpdateBestScore(newTotal))
 
     setConfettiId(Date.now())
+    // Every tile has been played: the round is over.
+    if (nextRack.length === 0) endRound(newTotal)
+  }
+
+  /** Records the round's score and shows the result. */
+  function endRound(score: number) {
+    if (score <= 0) return
+    recordResult({ game: 'scrabble', mode: 'practice', won: true, score })
+    setFinishedScore(score)
+    showStats(1500)
   }
 
   function newRound() {
-    // Scrabble rounds have no natural end yet (#5), so a round counts when the player starts the next one.
-    if (totalScore > 0) {
-      recordResult({ game: 'scrabble', mode: 'practice', won: true, score: totalScore })
-      setFinishedScore(totalScore)
-      showStats()
-    }
+    // Starting over mid-round still counts the round played so far. A round
+    // that ended by using every tile was already recorded.
+    if (rack.length > 0) endRound(totalScore)
+    const next = dealRound()
     setBoard(Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)))
-    setRack(drawTiles(RACK_SIZE))
+    setRack(next.rack)
+    setBag(next.bag)
     setTotalScore(0)
     setPendingTiles([])
     setMessage('')
@@ -420,6 +441,7 @@ function Scrabble() {
         <div className="flex items-center gap-4 text-sm text-gray-600 dark:text-gray-400">
           <p>Score: <span className="font-bold text-gray-900 dark:text-white">{totalScore}</span></p>
           <p>🏆 Best: {bestScore}</p>
+          <p title="Tiles left to draw">🎒 {bag.length} left</p>
           <button
             onClick={newRound}
             className="px-3 py-1.5 rounded bg-blue-500 text-white text-xs transition active:scale-95 hover:brightness-110"
