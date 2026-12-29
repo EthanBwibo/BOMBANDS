@@ -6,6 +6,7 @@ import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
+import LiveRegion, { useAnnouncer } from '@/components/game/LiveRegion'
 import { formatTime } from '@/lib/game/format'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { recordResult, useGameStats } from '@/lib/stats'
@@ -272,6 +273,7 @@ function Crossword() {
   const stats = useGameStats('crossword')
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [confettiId, setConfettiId] = useState<number | null>(null)
+  const { message: spoken, announce } = useAnnouncer()
   const [elapsed, setElapsed] = useState(initial.elapsed)
   const [isPaused, setIsPaused] = useState(false)
   const [selected, setSelected] = useState<[number, number] | null>(null)
@@ -319,6 +321,7 @@ function Crossword() {
     setUserGrid(next)
     if (status === 'playing' && isComplete(puzzle, next)) {
       setStatus('won')
+      announce(`Solved! ${effectiveCategory} in ${formatTime(elapsed)}.`)
       recordResult({
         game: 'crossword',
         mode,
@@ -488,6 +491,22 @@ function Crossword() {
       }
     }
     setCheckResult(wrong)
+    announce(wrong.size === 0 ? 'No wrong letters so far.' : `${wrong.size} wrong ${wrong.size === 1 ? 'letter' : 'letters'}, marked in red.`)
+  }
+
+  /** "3 Across, letter 2 of 6; 1 Down, letter 4 of 5" for a square's label. */
+  function cellLabel(r: number, c: number): string {
+    const absR = r + bounds.minR, absC = c + bounds.minC
+    const parts: string[] = []
+    for (const p of placements) {
+      const index = p.dir === 'across' ? absC - p.col : absR - p.row
+      const inWord = p.dir === 'across' ? p.row === absR : p.col === absC
+      if (!inWord || index < 0 || index >= p.word.length) continue
+      const n = numbers[p.row - bounds.minR]?.[p.col - bounds.minC]
+      parts.push(`${n} ${p.dir === 'across' ? 'Across' : 'Down'}, letter ${index + 1} of ${p.word.length}`)
+    }
+    const wrong = checkResult?.has(`${r}-${c}`) ? ', wrong' : ''
+    return parts.join('; ') + wrong
   }
 
   function revealCell(r: number, c: number, letter: string) {
@@ -551,7 +570,7 @@ function Crossword() {
           {mode === 'practice' && (
             <button
               onClick={() => startPuzzle(false, category)}
-              className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
+              className="px-4 py-2 rounded bg-blue-600 text-white transition active:scale-95 hover:brightness-110"
             >
               New puzzle
             </button>
@@ -574,7 +593,7 @@ function Crossword() {
               <button
                 onClick={giveHint}
                 disabled={hintsUsed >= MAX_HINTS || isPaused}
-                className="px-4 py-2 rounded bg-amber-500 text-white transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="px-4 py-2 rounded bg-amber-400 text-gray-900 transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 💡 Hint ({MAX_HINTS - hintsUsed})
               </button>
@@ -591,7 +610,7 @@ function Crossword() {
                 onClick={onCategoryClick}
                 className={`px-3 py-1 rounded-full text-xs border transition ${
                   category === cat
-                    ? 'bg-purple-500 text-white border-purple-500'
+                    ? 'bg-purple-600 text-white border-purple-500'
                     : 'bg-transparent text-gray-600 dark:text-gray-300 border-gray-400 dark:border-gray-600'
                 }`}
               >
@@ -668,6 +687,7 @@ function Crossword() {
                     )}
                     <input
                       data-cell={`${r}-${c}`}
+                      aria-label={cellLabel(r, c)}
                       maxLength={2}
                       value={userGrid[r]?.[c] ?? ''}
                       onChange={onCellChange}
@@ -702,6 +722,7 @@ function Crossword() {
         {status === 'won' && (
           <ShareButton getText={shareText} />
         )}
+        <LiveRegion message={spoken} />
         <ResultModal
           game="crossword"
           open={statsOpen}

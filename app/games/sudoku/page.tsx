@@ -5,6 +5,7 @@ import { siteUrl } from '@/lib/basePath'
 import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ShareButton from '@/components/game/ShareButton'
+import LiveRegion, { useAnnouncer } from '@/components/game/LiveRegion'
 import { formatTime } from '@/lib/game/format'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { recordResult, useGameStats } from '@/lib/stats'
@@ -176,6 +177,7 @@ function Sudoku() {
   const [selected, setSelected] = useState<[number, number] | null>(null)
   const [noteMode, setNoteMode] = useState(false)
   const [mistakes, setMistakes] = useState(0)
+  const { message: spoken, announce } = useAnnouncer()
   const [seconds, setSeconds] = useState(0)
   const [isRunning, setIsRunning] = useState(true)
   const [status, setStatus] = useState<Status>('playing')
@@ -202,6 +204,7 @@ function Sudoku() {
 
   function finishGame(won: boolean, mistakeCount: number) {
     setStatus(won ? 'won' : 'lost')
+    announce(won ? `Solved in ${formatTime(seconds)}!` : `Out of chances: ${MAX_MISTAKES} mistakes. The board is locked.`)
     recordResult({
       game: 'sudoku',
       mode: 'practice',
@@ -280,6 +283,7 @@ function Sudoku() {
     if (!correct) {
       const newMistakes = mistakes + 1
       setMistakes(newMistakes)
+      if (newMistakes < MAX_MISTAKES) announce(`${num} is wrong there. Mistake ${newMistakes} of ${MAX_MISTAKES}.`)
       if (newMistakes >= MAX_MISTAKES) {
         finishGame(false, newMistakes)
       }
@@ -392,7 +396,7 @@ function Sudoku() {
         </div>
           <div className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
             <span className="font-mono">{formatTime(seconds)}</span>
-            <span className={mistakes >= MAX_MISTAKES - 1 ? 'text-red-500 font-semibold' : 'text-red-500'}>
+            <span className={mistakes >= MAX_MISTAKES - 1 ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-red-600 dark:text-red-400'}>
               Mistakes: {mistakes}/{MAX_MISTAKES}
             </span>
           </div>
@@ -439,7 +443,7 @@ function Sudoku() {
           <ShareButton getText={shareText} />
         )}
 
-        <div className="grid grid-cols-9 border-2 border-gray-800 dark:border-gray-300 w-full aspect-square select-none">
+        <div className="grid grid-cols-9 border-2 border-gray-800 dark:border-gray-300 w-full aspect-square select-none" role="group" aria-label="Sudoku board. Arrow keys move; type 1 to 9 to fill a square.">
           {board.map((row, r) =>
             row.map((cell, c) => {
               const isGiven = puzzle[r][c] !== null
@@ -470,6 +474,14 @@ function Sudoku() {
                 <button
                   key={`${r}-${c}`}
                   onClick={() => handleSelect(r, c)}
+                  aria-label={`Row ${r + 1}, column ${c + 1}: ${
+                    cell
+                      ? `${cell}${isGiven ? ', given' : isInvalid ? ', wrong' : ''}`
+                      : notes[r][c].size > 0
+                        ? `empty, notes ${[...notes[r][c]].sort().join(' ')}`
+                        : 'empty'
+                  }`}
+                  aria-pressed={isSelected}
                   disabled={status !== 'playing'}
                   className={`relative aspect-square flex items-center justify-center text-lg sm:text-xl font-medium transition-colors ${borderRight} ${borderBottom} ${bg} ${
                     isGiven
@@ -536,6 +548,7 @@ function Sudoku() {
             </button>
           ))}
         </div>
+        <LiveRegion message={spoken} />
         <ResultModal
           game="sudoku"
           open={statsOpen}

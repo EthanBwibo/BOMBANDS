@@ -6,6 +6,7 @@ import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
+import LiveRegion, { useAnnouncer } from '@/components/game/LiveRegion'
 import PackToggle from '@/components/game/PackToggle'
 import { PACKS, loadPack, savePack, type PackId } from '@/lib/wordpacks'
 import { THEMES, type Theme } from '@/lib/wordsearch/themes'
@@ -174,6 +175,7 @@ function WordSearch() {
   const stats = useGameStats('wordsearch')
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [confettiId, setConfettiId] = useState<number | null>(null)
+  const { message: spoken, announce } = useAnnouncer()
   const [elapsed, setElapsed] = useState(initial.elapsed)
   const [bestTime, setBestTime] = useState<number | null>(() => getBestTime(bestTimeKey('daily', difficulty)))
 
@@ -245,11 +247,17 @@ function WordSearch() {
       const match = line && puzzle.words.find((w) => (w === forward || w === backward) && !foundWords.has(w))
 
       if (!match) {
+        announce('That isn\'t one of the words.')
         setShakeCell(to)
         setTimeout(() => setShakeCell(null), 400)
         return
       }
       const nextFound = new Set(foundWords).add(match)
+      announce(
+        nextFound.size === puzzle.words.length
+          ? `Found ${match}. All ${puzzle.words.length} words found in ${formatTime(elapsed)}!`
+          : `Found ${match}. ${nextFound.size} of ${puzzle.words.length}.`
+      )
       setFoundWords(nextFound)
       setFoundCells((prev) => {
         const next = new Set(prev)
@@ -270,7 +278,7 @@ function WordSearch() {
         setConfettiId(Date.now())
       }
     },
-    [puzzle, foundWords, mode, elapsed, showStats, level, difficulty, pack]
+    [puzzle, foundWords, mode, elapsed, showStats, level, difficulty, pack, announce]
   )
 
   const handlePointerDown = useCallback(
@@ -371,7 +379,7 @@ function WordSearch() {
           {mode === 'practice' && status === 'won' && (
             <button
               onClick={() => startPuzzle(randomPuzzle(difficulty, pack, puzzle), mode, difficulty)}
-              className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
+              className="px-4 py-2 rounded bg-blue-600 text-white transition active:scale-95 hover:brightness-110"
             >
               New puzzle
             </button>
@@ -438,6 +446,7 @@ function WordSearch() {
                   data-col={c}
                   onPointerDown={onCellPointerDown}
                   onFocus={onCellFocus}
+                  aria-label={`${letter}, row ${r + 1}, column ${c + 1}${isFound ? ', found' : ''}${isStart ? ', selected as first letter' : ''}`}
                   tabIndex={cursor[0] === r && cursor[1] === c ? 0 : -1}
                   disabled={status !== 'playing'}
                   style={{ fontSize: `clamp(0.7rem, ${60 / size}vw, 1.15rem)` }}
@@ -445,9 +454,9 @@ function WordSearch() {
                     isShaking ? 'shake' : ''
                   } ${
                     isFound
-                      ? 'bg-green-500 text-white border-green-500'
+                      ? 'bg-green-700 text-white border-green-700'
                       : isStart || isTrail
-                      ? 'bg-blue-500 text-white border-blue-500'
+                      ? 'bg-blue-600 text-white border-blue-500'
                       : 'bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white border-gray-400 dark:border-gray-600 hover:brightness-110'
                   }`}
                 >
@@ -458,7 +467,7 @@ function WordSearch() {
           )}
         </div>
 
-        <p className="text-xs text-gray-500 dark:text-gray-500 text-center">
+        <p className="text-xs text-gray-600 dark:text-gray-400 text-center">
           Drag across a word, or tap its first and last letter. Keyboard: arrows, then Enter on the first and last letter.
           {level === 'hard' && ' Hard: words can run backwards.'}
         </p>
@@ -472,7 +481,7 @@ function WordSearch() {
               key={word}
               className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
                 foundWords.has(word)
-                  ? 'bg-green-500 text-white border-green-500 line-through'
+                  ? 'bg-green-700 text-white border-green-700 line-through'
                   : 'bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white border-gray-400 dark:border-gray-600'
               }`}
             >
@@ -489,6 +498,7 @@ function WordSearch() {
             <ShareButton getText={shareText} />
           </>
         )}
+        <LiveRegion message={spoken} />
         <ResultModal
           game="wordsearch"
           open={statsOpen}

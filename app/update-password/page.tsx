@@ -103,7 +103,7 @@ function UpdatePasswordForm() {
           onChange={(e) => setConfirmPassword(e.target.value)}
           className={INPUT}
         />
-        {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
+        {error && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
         <button type="submit" disabled={saving} className={BUTTON}>
           {saving ? 'Saving...' : 'Save new password'}
         </button>

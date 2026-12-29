@@ -38,12 +38,12 @@ export default function ResendConfirmation({ email }: { email: string }) {
           type="button"
           onClick={resend}
           disabled={state === 'sending'}
-          className="self-start text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
+          className="self-start text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:no-underline disabled:opacity-50"
         >
           {state === 'sending' ? 'Sending...' : 'Resend confirmation email'}
         </button>
       )}
-      {error && <p role="alert" className="text-red-500">{error}</p>}
+      {error && <p role="alert" className="text-red-600 dark:text-red-400">{error}</p>}
     </div>
   )
 }

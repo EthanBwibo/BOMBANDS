@@ -93,7 +93,7 @@ export default function ResultModal({
                   onClose()
                   playAgain.onClick()
                 }}
-                className="px-4 py-2 rounded bg-blue-500 text-white font-semibold transition active:scale-95 hover:brightness-110"
+                className="px-4 py-2 rounded bg-blue-600 text-white font-semibold transition active:scale-95 hover:brightness-110"
               >
                 {playAgain.label}
               </button>
@@ -104,7 +104,7 @@ export default function ResultModal({
         {supabase && !user && (
           <p className="text-xs text-center text-gray-500 dark:text-gray-400">
             Stats are saved on this device.{' '}
-            <Link href="/login" className="text-blue-600 dark:text-blue-400 hover:underline">
+            <Link href="/login" className="text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:no-underline">
               Log in
             </Link>{' '}
             to keep them across devices.

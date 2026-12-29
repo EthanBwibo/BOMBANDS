@@ -69,11 +69,11 @@ export default function LoginPage() {
             className="px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
 
-          <Link href="/forgot-password" className="self-end text-sm text-blue-600 dark:text-blue-400 hover:underline">
+          <Link href="/forgot-password" className="self-end text-sm text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:no-underline">
             Forgot password?
           </Link>
 
-          {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
+          {error && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
           {unconfirmed && <ResendConfirmation email={email} />}
 
           <button
@@ -87,7 +87,7 @@ export default function LoginPage() {
 
         <p className="text-sm text-center text-gray-600 dark:text-gray-400">
           Don&apos;t have an account?{' '}
-          <Link href="/signup" className="text-blue-600 dark:text-blue-400 hover:underline">
+          <Link href="/signup" className="text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:no-underline">
             Sign up
           </Link>
         </p>
