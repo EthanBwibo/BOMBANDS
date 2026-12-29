@@ -53,7 +53,7 @@ body {
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: auto, auto, 28px 28px, 28px 28px;
-  background-attachment: fixed;
+  background-repeat: no-repeat, no-repeat, repeat, repeat;
   color: var(--foreground);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }

@@ -25,7 +25,7 @@ export default function Navbar() {
   }
 
   return (
-    <nav className="sticky top-0 z-40 border-b-2 border-gray-900/5 dark:border-white/5 bg-background/80 backdrop-blur-md">
+    <nav className="sticky top-0 z-40 border-b-2 border-gray-900/5 dark:border-white/5 bg-background/95">
       <div className="flex items-center justify-between px-4 sm:px-6 py-3">
         <Link href="/" className="relative h-10 w-32 sm:h-12 sm:w-40 shrink-0" onClick={() => setMenuOpen(false)}>
           <Image src={`${basePath}/logo.webp`} alt="BOMBANDS" fill className="object-contain" priority />
