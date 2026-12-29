@@ -1,0 +1,45 @@
+name: Supabase keep-alive
+
+# Supabase pauses free projects after about a week with little database activity.
+# This runs a tiny read query twice a week (Monday and Thursday, at most 4 days apart),
+# so the project never goes a full week idle. Run it by hand from the Actions tab at any time.
+#
+# Needs two repository secrets, the same values as the site's public Supabase settings:
+#   SUPABASE_URL       e.g. https://<project-ref>.supabase.co
+#   SUPABASE_ANON_KEY  the anon (public) key, never the service_role key
+#
+# The query asks for one row of game_results with the anon key. Row-level security only
+# lets signed-in players read their own results, so Postgres runs the query and returns
+# an empty list: real database activity, and no data leaves the database.
+on:
+  schedule:
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query the database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Add the SUPABASE_URL and SUPABASE_ANON_KEY repository secrets."
+            exit 1
+          fi
+          status=$(curl -sS -o response.json -w '%{http_code}' --retry 3 --retry-delay 10 \
+            "${SUPABASE_URL%/}/rest/v1/game_results?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+          echo "HTTP $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::Supabase answered HTTP $status. If the project is already paused, restore it from the Supabase dashboard."
+            cat response.json
+            exit 1
+          fi
+          echo "Database reached (rows visible to the anon key: $(cat response.json))"

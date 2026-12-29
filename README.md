@@ -145,6 +145,24 @@ Share previews use the production domain automatically on Vercel. Elsewhere, set
 `NEXT_PUBLIC_SITE_URL` to the site's address. To host under a sub-path (for example GitHub Pages at
 `/BOMBANDS`), set `NEXT_PUBLIC_BASE_PATH=/BOMBANDS` at build time.
 
+### Keeping the free Supabase project awake
+
+Supabase pauses free projects after about a week with little database activity. The
+[Supabase keep-alive](.github/workflows/supabase-keepalive.yml) workflow runs a tiny read query
+every Monday and Thursday, so that never happens. It needs two repository secrets (**Settings →
+Secrets and variables → Actions**), with the same values as the site's public settings:
+
+| Secret | Value |
+|---|---|
+| `SUPABASE_URL` | The project URL, `https://<project-ref>.supabase.co` |
+| `SUPABASE_ANON_KEY` | The **anon** key (never the `service_role` key) |
+
+The query returns no rows: row-level security only lets players read their own results. To check
+it works, open **Actions → Supabase keep-alive → Run workflow**.
+
+GitHub turns off scheduled workflows in a repository with no activity for 60 days, and emails
+before it does. Any push keeps it going, or re-enable the workflow from the Actions tab.
+
 ## Team
 
 | Name | Role |
