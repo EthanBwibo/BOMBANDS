@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { siteUrl } from '@/lib/basePath'
 import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
@@ -113,14 +113,17 @@ function Scrabble() {
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [lastWord, setLastWord] = useState<{ words: string[]; points: number } | null>(null)
   const usedRackIndices = new Set(pendingTiles.map((t) => t.rackIndex))
+  // Keyboard cursor: typed letters go here, then it moves across or down.
+  const [cursor, setCursor] = useState<Cell | null>(null)
+  const [cursorDir, setCursorDir] = useState<'h' | 'v'>('h')
 
   const placeTile = useCallback(
-    (row: number, col: number) => {
-      if (selectedRackIndex === null) return
+    (row: number, col: number, rackIndex: number | null = selectedRackIndex) => {
+      if (rackIndex === null) return
       if (board[row][col] !== null) return
 
-      const letter = rack[selectedRackIndex]
-      const tile: PlacedTile = { row, col, letter, rackIndex: selectedRackIndex }
+      const letter = rack[rackIndex]
+      const tile: PlacedTile = { row, col, letter, rackIndex }
 
       setBoard((prev) => {
         const next = prev.map((r) => [...r])
@@ -133,6 +136,90 @@ function Scrabble() {
     },
     [selectedRackIndex, rack, board]
   )
+
+  /** Clicking a square places the selected rack tile, or else puts the keyboard cursor there. */
+  function onSquareClick(row: number, col: number) {
+    if (selectedRackIndex !== null) {
+      placeTile(row, col)
+      return
+    }
+    if (board[row][col] !== null) return
+    if (cursor && cursor[0] === row && cursor[1] === col) setCursorDir((d) => (d === 'h' ? 'v' : 'h'))
+    else setCursor([row, col])
+  }
+
+  /** The next square after `from` in the cursor's direction, skipping tiles already on the board. */
+  function stepCursor(from: Cell, filled: (r: number, c: number) => boolean): Cell {
+    let [r, c] = from
+    do {
+      if (cursorDir === 'h') c++
+      else r++
+    } while (r < BOARD_SIZE && c < BOARD_SIZE && filled(r, c))
+    return r < BOARD_SIZE && c < BOARD_SIZE ? [r, c] : from
+  }
+
+  /** Places `letter` from the rack at `at` (the cursor, or the centre if there is none yet). */
+  function typeLetter(letter: string, at: Cell) {
+    if (isValidating) return
+    const [row, col] = at
+    if (board[row][col] !== null) {
+      setCursor(at)
+      return
+    }
+    const rackIndex = rack.findIndex((l, i) => l === letter && !usedRackIndices.has(i))
+    if (rackIndex === -1) {
+      setMessage(`No ${letter.toUpperCase()} left on your rack`)
+      return
+    }
+    placeTile(row, col, rackIndex)
+    setCursor(stepCursor(at, (r, c) => (r === row && c === col) || board[r][c] !== null))
+  }
+
+  function backspace() {
+    const last = pendingTiles[pendingTiles.length - 1]
+    if (!last) return
+    returnSingleTile(last.row, last.col)
+    setCursor([last.row, last.col])
+  }
+
+  // Keyboard: letters place tiles at the cursor, arrows move it, Space turns it,
+  // Enter submits, Backspace takes back the last tile, Escape hides the cursor.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (statsOpen || e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
+      const key = e.key
+      const arrows: Record<string, [number, number, 'h' | 'v']> = {
+        ArrowUp: [-1, 0, 'v'], ArrowDown: [1, 0, 'v'], ArrowLeft: [0, -1, 'h'], ArrowRight: [0, 1, 'h'],
+      }
+      if (arrows[key]) {
+        e.preventDefault()
+        const [dr, dc, dir] = arrows[key]
+        setCursorDir(dir)
+        setCursor((cur) => {
+          if (!cur) return [CENTER, CENTER]
+          return [Math.min(BOARD_SIZE - 1, Math.max(0, cur[0] + dr)), Math.min(BOARD_SIZE - 1, Math.max(0, cur[1] + dc))]
+        })
+      } else if (/^[a-zA-Z]$/.test(key)) {
+        e.preventDefault()
+        typeLetter(key.toLowerCase(), cursor ?? [CENTER, CENTER])
+      } else if (key === 'Enter') {
+        e.preventDefault()
+        if (pendingTiles.length > 0 && !isValidating) submitWord()
+      } else if (key === 'Backspace') {
+        e.preventDefault()
+        backspace()
+      } else if (key === ' ' && cursor) {
+        e.preventDefault()
+        setCursorDir((d) => (d === 'h' ? 'v' : 'h'))
+      } else if (key === 'Escape') {
+        setCursor(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
 
   function returnSingleTile(row: number, col: number) {
     const isPending = pendingTiles.some((t) => t.row === row && t.col === col)
@@ -312,6 +399,7 @@ function Scrabble() {
     setPendingTiles([])
     setMessage('')
     setLastWord(null)
+    setCursor(null)
   }
 
   function shareText() {
@@ -355,13 +443,17 @@ function Scrabble() {
               const isCenter = r === CENTER && c === CENTER
               const isPending = pendingTiles.some((t) => t.row === r && t.col === c)
               const bonus = BONUS[`${r}-${c}`]
+              const isCursor = cursor !== null && cursor[0] === r && cursor[1] === c
               return (
                 <button
                   key={`${r}-${c}`}
-                  onClick={() => placeTile(r, c)}
+                  onClick={() => onSquareClick(r, c)}
+                  aria-label={isCursor ? `Cursor, typing ${cursorDir === 'h' ? 'across' : 'down'}` : undefined}
                   onDoubleClick={() => returnSingleTile(r, c)}
                   title={isPending ? 'Double-click to return to rack' : undefined}
                   className={`w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center relative text-[10px] sm:text-xs font-bold uppercase border transition ${
+                    isCursor ? 'ring-2 ring-inset ring-blue-500 z-10' : ''
+                  } ${
                     tile
                       ? isPending
                         ? 'bg-amber-400 border-amber-500 text-amber-950 cursor-pointer'
@@ -380,6 +472,8 @@ function Scrabble() {
                         {LETTER_VALUES[tile.letter]}
                       </span>
                     </>
+                  ) : isCursor ? (
+                    <span className="text-blue-500" aria-hidden="true">{cursorDir === 'h' ? '→' : '↓'}</span>
                   ) : isCenter ? (
                     '★'
                   ) : bonus ? (
@@ -447,7 +541,7 @@ function Scrabble() {
           })}
         </div>
         <p className="text-xs text-gray-400 dark:text-gray-600">
-          Tap a tile, then a board square. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
+          Tap a tile, then a board square. Or click a square and type: Space turns across/down, Enter submits, Backspace takes back a tile. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
         </p>
         <ResultModal
           game="scrabble"
