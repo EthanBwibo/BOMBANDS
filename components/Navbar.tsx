@@ -45,7 +45,13 @@ export default function Navbar() {
         <div className="hidden md:flex items-center gap-3">
           {user ? (
             <>
-              <span className="text-sm text-gray-600 dark:text-gray-400">{user.email}</span>
+              <Link
+                href="/profile"
+                title={user.email}
+                className={`text-sm hover:underline ${pathname === '/profile' ? 'font-semibold underline' : ''}`}
+              >
+                📊 My stats
+              </Link>
               <button onClick={handleLogout} className="text-sm">Log out</button>
             </>
           ) : (
@@ -88,7 +94,9 @@ export default function Navbar() {
           <div className="flex flex-col gap-2 pt-2 border-t border-gray-200 dark:border-gray-800">
             {user ? (
               <>
-                <span className="text-sm text-gray-600 dark:text-gray-400">{user.email}</span>
+                <Link href="/profile" className="text-sm" onClick={() => setMenuOpen(false)}>
+                  📊 My stats <span className="text-gray-500 dark:text-gray-400">({user.email})</span>
+                </Link>
                 <button
                   onClick={() => {
                     handleLogout()
