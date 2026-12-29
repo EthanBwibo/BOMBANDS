@@ -2,6 +2,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { basePath } from '@/lib/basePath'
 import { GAMES, type GameSlug } from '@/lib/games'
+import GameTileStatus from '@/components/GameTileStatus'
 
 /** Mini preview shown over each tile on hover. */
 const HOVER_PREVIEWS: Record<GameSlug, React.ReactNode> = {
@@ -102,14 +103,18 @@ export default function Home() {
             >
               <Image
                 src={`${basePath}${game.tileImage}`}
-                alt={game.name}
+                alt=""
                 fill
                 className="object-contain p-1"
               />
             </div>
             <div className="font-semibold">{game.name}</div>
+            <GameTileStatus game={game.slug} />
 
-            <div className="absolute inset-0 flex items-center justify-center bg-black/85 opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity rounded-2xl">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/85 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity rounded-2xl"
+            >
               {HOVER_PREVIEWS[game.slug]}
             </div>
           </Link>
