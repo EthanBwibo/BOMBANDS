@@ -1,66 +1,137 @@
-# BOMBANDS
+<p align="center">
+  <img src="public/banner.png" alt="BOMBANDS: six puzzles, one destination" width="720">
+</p>
 
-A multi-game platform inspired by NYT Games, built for our GitHub
-Workflow mini-project. Play Crossword, Word Search, Sudoku, Wordle,
-Scrabble, and Hangman — all in one place, with user accounts to track
-your play.
+<p align="center">
+  <a href="https://bombands.vercel.app"><img src="https://img.shields.io/badge/play-bombands.vercel.app-ed352c?style=for-the-badge" alt="Play at bombands.vercel.app"></a>
+  <a href="https://github.com/EthanBwibo/BOMBANDS/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EthanBwibo/BOMBANDS/ci.yml?branch=main&style=for-the-badge&label=build" alt="Build status"></a>
+</p>
 
-## Tech Stack
+**Six word and number puzzles in one place**: a new daily puzzle every midnight, endless
+practice, and streaks and stats that follow you across devices.
 
-- **Next.js** (App Router, TypeScript, statically exported)
-- **Tailwind CSS** for styling
-- **Supabase** for authentication
-- **Vercel** for deployment, with **GitHub Actions** checking every push and pull request builds
+BOMBANDS started as our GitHub Workflow mini-project and grew into a full puzzle site:
+Crossword, Word Search, Sudoku, Wordle, Scrabble and Hangman.
 
-## Games
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Home page in dark mode, showing played-today badges and streaks on the game tiles" width="448">
+</p>
 
-| Game |
-|---|
-| Sudoku | 
-| Word Search |
-| Wordle |
-| Scrabble |
-| Hangman |
-| Crossword |
+## Features
 
-## Running Locally
+### The games
+
+| Game | Daily | What you get |
+|---|:-:|---|
+| **Crossword** | ✓ | A themed crossword generated for each day, plus practice puzzles by category. Tab moves between clues; Check, hints and pause. |
+| **Word Search** | ✓ | Grids generated from 12 themes, in Easy (8×8, forwards only), Medium (12×12, plus diagonals) and Hard (15×15, all eight directions). Drag, tap-tap or use the keyboard. Best times are saved. |
+| **Sudoku** | | Four difficulties, pencil notes, hints and a five-mistake limit. Full keyboard play. |
+| **Wordle** | ✓ | 2,198 answers and 6,446 allowed guesses, all built in, so it needs no outside service. Hard mode and a colour-blind palette. |
+| **Scrabble** | | An 11×11 board with bonus squares, a real 98-tile bag and tile swaps. Every word your tiles form is checked against a dictionary. You can type words in with the keyboard. |
+| **Hangman** | ✓ | Daily and practice words by category, with hints that cost a life. |
+
+### Around the games
+
+- **Daily puzzles** are the same for everyone on a given day and change at local midnight. Progress
+  in a daily puzzle is saved, so a refresh doesn't lose it.
+- **Stats and streaks** for every game: win rate, current and best streak, best times and scores,
+  and Wordle's guess distribution. Each home tile shows ✓ Played today, your 🔥 streak and a
+  countdown to the next daily.
+- **Accounts** are optional. Signed in, your results sync to your account and follow you between
+  devices; signed out, they're kept in your browser. Includes email confirmation and password reset.
+- **Kenya word pack** for Word Search and Hangman: Nairobi places, Kenyan food, Swahili words with
+  their English meanings, wildlife and towns.
+- **Accessible** to WCAG 2.1 AA:
+  - every square and key has a label a screen reader can read, and moves are announced as you play;
+  - visible keyboard focus and colour contrast checked in both themes;
+  - respects "reduce motion".
+- **Dark mode**, which follows your system setting until you choose.
+- **Installable** as an app on phones and desktops, with share previews for links.
+
+## Screenshots
+
+| Crossword | Word Search | Sudoku |
+|:-:|:-:|:-:|
+| <img src="docs/screenshots/crossword.png" alt="Crossword in practice mode with clues" width="300"> | <img src="docs/screenshots/wordsearch.png" alt="Word Search daily puzzle with GUITAR found" width="260"> | <img src="docs/screenshots/sudoku.png" alt="Sudoku board with notes in a square" width="240"> |
+| **Wordle** | **Scrabble** | **Hangman** |
+| <img src="docs/screenshots/wordle.png" alt="Wordle game three guesses in" width="200"> | <img src="docs/screenshots/scrabble.png" alt="Scrabble board with RAIN placed across the centre" width="300"> | <img src="docs/screenshots/hangman.png" alt="Hangman game part-way through" width="220"> |
+
+## Tech stack
+
+- **[Next.js 16](https://nextjs.org)** (App Router, React 19, TypeScript), exported as a fully static site
+- **[Tailwind CSS 4](https://tailwindcss.com)** for styling
+- **[Supabase](https://supabase.com)** for accounts and synced stats
+- **[Vercel](https://vercel.com)** for hosting, with a preview deployment for every pull request
+- **GitHub Actions** to lint and build every push and pull request
+
+## How it works
+
+- **No server of our own.** `next build` produces static HTML, CSS and JavaScript, and everything
+  else runs in the browser.
+- **Puzzles come from a seed.** Crosswords, word searches and the daily words are generated by a
+  seeded random number generator. Daily puzzles are seeded with the day number, so every player
+  gets the same puzzle without a server handing it out.
+- **Results are stored locally first.** They go into `localStorage` straight away, so stats work
+  offline and without an account.
+- **Syncing is protected by the database.** When you sign in, results are uploaded to Supabase.
+  The browser holds only the public anon key; Postgres row-level security lets each player read and
+  add only their own rows.
+  - Each result carries an id made in the browser, so uploading it twice is harmless.
+  - A unique index allows one daily result per game per day.
+
+```
+app/            pages: home, the six games under games/, and the account pages
+components/     shared UI: navbar, result modal, stats panel, confetti, live region
+lib/            game logic and data: Wordle lists and rules, Word Search generator,
+                word packs, stats store, Supabase client
+supabase/       SQL migrations for the database
+```
+
+## Running locally
 
 ```bash
 git clone https://github.com/EthanBwibo/BOMBANDS
 cd BOMBANDS
 npm install
-```
-
-Copy `.env.example` to `.env.local` in the project root and fill in your Supabase credentials:
-
-```
-NEXT_PUBLIC_SUPABASE_URL=your-url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-key
-```
-
-The Supabase variables are optional: without them every game still works and only accounts are switched off.
-
-To save player stats to accounts, run `supabase/migrations/001_game_results.sql` once in the
-Supabase dashboard (**SQL Editor → New query → paste → Run**). Without it, stats are still kept
-on each device.
-
-```bash
 npm run dev
 ```
 
-Open http://localhost:3000
+Open http://localhost:3000. Every game works straight away.
+
+### Accounts and synced stats (optional)
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Copy `.env.example` to `.env.local` and fill in the URL and anon key from
+   **Project Settings → API**.
+   - Only use the `anon` key. The `service_role` key must never go in a `NEXT_PUBLIC_` variable.
+3. Create the results table: in the Supabase dashboard open **SQL Editor → New query**, paste
+   [`supabase/migrations/001_game_results.sql`](supabase/migrations/001_game_results.sql) and
+   **Run**. It's safe to run again.
+4. Under **Authentication → URL Configuration**, add `http://localhost:3000/**` to the redirect
+   URLs, so confirmation and password-reset links come back to your machine.
+
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run lint` | Run ESLint |
+| `npm run build` | Type-check and build the static site into `out/` |
+
+## Deployment
+
+The site deploys to Vercel from `main`, and each pull request gets its own preview.
+
+- In the Vercel project settings, add the same `NEXT_PUBLIC_SUPABASE_URL` and
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY` as in `.env.local`.
+- Add the production and preview addresses to the Supabase redirect URLs.
+
+Share previews use the production domain automatically on Vercel. Elsewhere, set
+`NEXT_PUBLIC_SITE_URL` to the site's address. To host under a sub-path (for example GitHub Pages at
+`/BOMBANDS`), set `NEXT_PUBLIC_BASE_PATH=/BOMBANDS` at build time.
 
 ## Team
 
 | Admission No. | Name | Role |
 |---|---|---|
 | 166488 | Bwibo Ethan Nimrod | Repo owner / SWE |
-
-
-## Deployment
-
-The site deploys to Vercel from the `main` branch. In the Vercel project settings, add the
-same `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` variables as in `.env.local`.
-
-To host under a sub-path instead (for example GitHub Pages at `/BOMBANDS`), set
-`NEXT_PUBLIC_BASE_PATH=/BOMBANDS` at build time.
