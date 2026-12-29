@@ -117,7 +117,7 @@ export default function Home() {
       </div>
 
       <footer className="mt-12 text-center">
-        <p className="font-bold text-sm tracking-widest uppercase text-gray-400 dark:text-gray-600">
+        <p className="font-bold text-sm tracking-widest uppercase text-gray-600 dark:text-gray-400">
           Six Puzzles • One Destination
         </p>
       </footer>

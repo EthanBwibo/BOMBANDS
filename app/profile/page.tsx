@@ -65,7 +65,7 @@ export default function ProfilePage() {
             {stats.played === 0 ? (
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 Not played yet.{' '}
-                <Link href={game.href} className="text-blue-600 dark:text-blue-400 hover:underline">
+                <Link href={game.href} className="text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:no-underline">
                   Play {game.name}
                 </Link>
               </p>
@@ -74,7 +74,7 @@ export default function ProfilePage() {
                 <StatTiles game={game.slug} stats={stats} />
                 <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
                   <span>{stats.bestTime !== null ? `🏆 Fastest: ${formatTime(stats.bestTime)}` : '\u00A0'}</span>
-                  <Link href={game.href} className="text-blue-600 dark:text-blue-400 hover:underline">
+                  <Link href={game.href} className="text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:no-underline">
                     {stats.playedToday ? 'Play again' : 'Play today'} →
                   </Link>
                 </div>

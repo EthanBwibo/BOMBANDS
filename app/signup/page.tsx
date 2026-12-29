@@ -123,7 +123,7 @@ export default function SignupPage() {
             className="px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
 
-          {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
+          {error && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
 
           <button
             type="submit"
@@ -138,7 +138,7 @@ export default function SignupPage() {
         {!checkEmail && (
           <p className="text-sm text-center text-gray-600 dark:text-gray-400">
             Already have an account?{' '}
-            <Link href="/login" className="text-blue-600 dark:text-blue-400 hover:underline">
+            <Link href="/login" className="text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:no-underline">
               Log in
             </Link>
           </p>
