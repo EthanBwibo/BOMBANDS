@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase, AUTH_UNAVAILABLE_MESSAGE } from '@/lib/supabaseClient'
+import { siteUrl } from '@/lib/basePath'
+import { authErrorMessage } from '@/lib/authErrors'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -12,6 +14,7 @@ export default function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [checkEmail, setCheckEmail] = useState(false)
 
   function validate(): string | null {
     if (!email.trim()) return 'Email is required'
@@ -35,14 +38,19 @@ export default function SignupPage() {
 
     setLoading(true)
     setError('')
-    const { data, error: signupError } = await supabase.auth.signUp({ email, password })
+    const { data, error: signupError } = await supabase.auth.signUp({
+      email,
+      password,
+      // The confirmation link brings the player back to the site they signed up on.
+      options: { emailRedirectTo: siteUrl('/') },
+    })
     setLoading(false)
 
     if (signupError) {
         if (signupError.message.toLowerCase().includes('already registered')) {
         setError('An account with this email already exists. Try logging in instead.')
         } else {
-        setError(signupError.message)
+        setError(authErrorMessage(signupError))
         }
         return
     }
@@ -54,7 +62,12 @@ export default function SignupPage() {
         return
     }
 
-    router.push('/login')
+    // With email confirmation on, there is no session until the link is opened.
+    if (!data.session) {
+        setCheckEmail(true)
+        return
+    }
+    router.push('/')
     }
 
   return (
@@ -62,6 +75,14 @@ export default function SignupPage() {
       <div className="w-full max-w-sm flex flex-col gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-6 sm:p-8 shadow-lg">
         <h1 className="text-xl font-bold text-gray-900 dark:text-white text-center">Sign up</h1>
 
+        {checkEmail ? (
+          <div role="status" className="flex flex-col gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <p>
+              Almost done! We&apos;ve sent a confirmation link to <strong>{email}</strong>.
+            </p>
+            <p>Open it to finish creating your account, then log in. Check your spam folder if it doesn&apos;t arrive.</p>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <input
             type="email"
@@ -85,7 +106,7 @@ export default function SignupPage() {
             className="px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
 
-          {error && <p className="text-red-500 text-sm">{error}</p>}
+          {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
 
           <button
             type="submit"
@@ -95,6 +116,7 @@ export default function SignupPage() {
             {loading ? 'Creating account...' : 'Sign up'}
           </button>
         </form>
+        )}
 
         <p className="text-sm text-center text-gray-600 dark:text-gray-400">
           Already have an account?{' '}

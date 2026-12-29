@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase, AUTH_UNAVAILABLE_MESSAGE } from '@/lib/supabaseClient'
+import { authErrorMessage } from '@/lib/authErrors'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -36,7 +37,7 @@ export default function LoginPage() {
     setLoading(false)
 
     if (loginError) {
-      setError('Incorrect email or password')
+      setError(authErrorMessage(loginError))
       return
     }
 
@@ -64,7 +65,11 @@ export default function LoginPage() {
             className="px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
 
-          {error && <p className="text-red-500 text-sm">{error}</p>}
+          <Link href="/forgot-password" className="self-end text-sm text-blue-600 dark:text-blue-400 hover:underline">
+            Forgot password?
+          </Link>
+
+          {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
 
           <button
             type="submit"
