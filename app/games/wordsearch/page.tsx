@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { siteUrl } from '@/lib/basePath'
 import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
@@ -11,86 +11,17 @@ import ResultModal, { StatsButton, useResultModal } from '@/components/game/Resu
 import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
 import { isStringArray, loadDailyProgress, saveDailyProgress } from '@/lib/game/dailyProgress'
+import {
+  DAILY_DIFFICULTY,
+  DIFFICULTIES,
+  dailyPuzzle,
+  generatePuzzle,
+  type Cell,
+  type Difficulty,
+  type Puzzle,
+} from '@/lib/wordsearch/generate'
 
-type Puzzle = {
-  theme: string
-  grid: string[][]
-  words: string[]
-}
-
-const PUZZLES: Puzzle[] = [
-  {
-    theme: 'Git Basics',
-    grid: [
-      ['B', 'R', 'A', 'N', 'C', 'H', 'K', 'R'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'X', 'E'],
-      ['K', 'R', 'E', 'A', 'C', 'T', 'Y', 'P'],
-      ['M', 'J', 'Q', 'V', 'W', 'L', 'Z', 'O'],
-      ['K', 'E', 'Q', 'V', 'W', 'L', 'X', 'Y'],
-      ['K', 'L', 'R', 'I', 'S', 'S', 'U', 'E'],
-      ['K', 'J', 'Q', 'G', 'W', 'L', 'X', 'Y'],
-      ['K', 'J', 'Q', 'V', 'E', 'L', 'X', 'Y'],
-    ],
-    words: ['REACT', 'BRANCH', 'REPO', 'MERGE', 'ISSUE'],
-  },
-  {
-    theme: 'Git Commands',
-    grid: [
-      ['S', 'T', 'A', 'S', 'H', 'K', 'J', 'C'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'Z', 'L'],
-      ['K', 'F', 'E', 'T', 'C', 'H', 'Y', 'O'],
-      ['P', 'J', 'Q', 'V', 'W', 'L', 'Z', 'N'],
-      ['K', 'U', 'Q', 'V', 'W', 'L', 'Z', 'E'],
-      ['K', 'L', 'S', 'V', 'W', 'L', 'Z', 'Y'],
-      ['K', 'J', 'Q', 'H', 'P', 'U', 'L', 'L'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'Z', 'Y'],
-    ],
-    words: ['STASH', 'FETCH', 'CLONE', 'PUSH', 'PULL'],
-  },
-  {
-    theme: 'GitHub Actions',
-    grid: [
-      ['D', 'E', 'P', 'L', 'O', 'Y', 'K', 'J'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'Y', 'Q'],
-      ['A', 'C', 'T', 'I', 'O', 'N', 'A', 'V'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'M', 'W'],
-      ['B', 'U', 'I', 'L', 'D', 'K', 'L', 'L'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'K', 'J'],
-      ['R', 'U', 'N', 'V', 'W', 'L', 'J', 'Q'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'Q', 'V'],
-    ],
-    words: ['DEPLOY', 'ACTION', 'BUILD', 'YAML', 'RUN'],
-  },
-  {
-    theme: 'Branches & Merging',
-    grid: [
-      ['R', 'E', 'B', 'A', 'S', 'E', 'K', 'J'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'M', 'Q'],
-      ['S', 'Q', 'U', 'A', 'S', 'H', 'A', 'V'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'I', 'W'],
-      ['O', 'R', 'I', 'G', 'I', 'N', 'N', 'L'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'K', 'J'],
-      ['H', 'E', 'A', 'D', 'W', 'L', 'J', 'Q'],
-      ['K', 'J', 'Q', 'V', 'W', 'L', 'Q', 'V'],
-    ],
-    words: ['REBASE', 'SQUASH', 'ORIGIN', 'MAIN', 'HEAD'],
-  },
-]
-
-function getDailyPuzzle(day: number): Puzzle {
-  return PUZZLES[day % PUZZLES.length]
-}
-
-function getRandomPuzzle(exclude?: Puzzle): Puzzle {
-  let puzzle = PUZZLES[Math.floor(Math.random() * PUZZLES.length)]
-  while (puzzle === exclude && PUZZLES.length > 1) {
-    puzzle = PUZZLES[Math.floor(Math.random() * PUZZLES.length)]
-  }
-  return puzzle
-}
-
-type Cell = [number, number]
-
+/** The straight line of cells from `start` to `end`, or null if they aren't in a line. */
 function getLine(start: Cell, end: Cell): Cell[] | null {
   const [r1, c1] = start
   const [r2, c2] = end
@@ -102,9 +33,7 @@ function getLine(start: Cell, end: Cell): Cell[] | null {
   const stepR = dr === 0 ? 0 : dr / steps
   const stepC = dc === 0 ? 0 : dc / steps
   const cells: Cell[] = []
-  for (let i = 0; i <= steps; i++) {
-    cells.push([r1 + stepR * i, c1 + stepC * i])
-  }
+  for (let i = 0; i <= steps; i++) cells.push([r1 + stepR * i, c1 + stepC * i])
   return cells
 }
 
@@ -112,23 +41,87 @@ function cellKey(cell: Cell): string {
   return `${cell[0]}-${cell[1]}`
 }
 
-const BEST_TIMES_KEY = 'bombands_wordsearch_besttimes'
-
-function getBestTime(theme: string): number | null {
-  if (typeof window === 'undefined') return null
-  const raw = localStorage.getItem(BEST_TIMES_KEY)
-  const times: Record<string, number> = raw ? JSON.parse(raw) : {}
-  return times[theme] ?? null
+function cellButton(cell: Cell): HTMLButtonElement | null {
+  return document.querySelector<HTMLButtonElement>(`button[data-row="${cell[0]}"][data-col="${cell[1]}"]`)
 }
 
-function maybeUpdateBestTime(theme: string, seconds: number): number {
-  const raw = localStorage.getItem(BEST_TIMES_KEY)
-  const times: Record<string, number> = raw ? JSON.parse(raw) : {}
-  const current = times[theme]
-  const best = current === undefined || seconds < current ? seconds : current
-  times[theme] = best
-  localStorage.setItem(BEST_TIMES_KEY, JSON.stringify(times))
+/**
+ * Where a drag from `start` ends: the pointer's angle snaps to the nearest of
+ * the 8 directions and its distance to a whole number of cells, so a slightly
+ * wobbly diagonal still selects the line.
+ */
+function snappedEnd(start: Cell, x: number, y: number, size: number): Cell {
+  const startEl = cellButton(start)
+  const a = cellButton([0, 0])?.getBoundingClientRect()
+  const b = cellButton([0, 1])?.getBoundingClientRect()
+  if (!startEl || !a || !b) return start
+  const pitch = b.left - a.left
+  const rect = startEl.getBoundingClientRect()
+  const dx = x - (rect.left + rect.width / 2)
+  const dy = y - (rect.top + rect.height / 2)
+  const distance = Math.hypot(dx, dy)
+  if (distance < pitch / 2) return start
+
+  const k = Math.round(Math.atan2(dy, dx) / (Math.PI / 4))
+  const dr = Math.round(Math.sin((k * Math.PI) / 4))
+  const dc = Math.round(Math.cos((k * Math.PI) / 4))
+  let steps = Math.round(distance / (pitch * (dr !== 0 && dc !== 0 ? Math.SQRT2 : 1)))
+  const inGrid = (n: number) => {
+    const r = start[0] + dr * n, c = start[1] + dc * n
+    return r >= 0 && c >= 0 && r < size && c < size
+  }
+  while (steps > 0 && !inGrid(steps)) steps--
+  return [start[0] + dr * steps, start[1] + dc * steps]
+}
+
+const BEST_TIMES_KEY = 'bombands_wordsearch_besttimes'
+const DIFFICULTY_KEY = 'bombands_wordsearch_difficulty'
+
+function readBestTimes(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(BEST_TIMES_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+/** Best times are kept per difficulty, plus one for the daily. */
+function bestTimeKey(mode: GameMode, difficulty: Difficulty): string {
+  return mode === 'daily' ? 'daily' : difficulty
+}
+
+function getBestTime(key: string): number | null {
+  return readBestTimes()[key] ?? null
+}
+
+function maybeUpdateBestTime(key: string, seconds: number): number {
+  const times = readBestTimes()
+  const best = times[key] === undefined || seconds < times[key] ? seconds : times[key]
+  times[key] = best
+  try {
+    localStorage.setItem(BEST_TIMES_KEY, JSON.stringify(times))
+  } catch {
+    // Not saved: private browsing or full storage.
+  }
   return best
+}
+
+function loadDifficulty(): Difficulty {
+  try {
+    const saved = localStorage.getItem(DIFFICULTY_KEY)
+    if (saved === 'easy' || saved === 'medium' || saved === 'hard') return saved
+  } catch {
+    // Fall through to the default.
+  }
+  return 'easy'
+}
+
+function randomPuzzle(difficulty: Difficulty, exclude?: Puzzle): Puzzle {
+  let puzzle: Puzzle
+  do {
+    puzzle = generatePuzzle(Math.floor(Math.random() * 2 ** 31), difficulty)
+  } while (exclude && puzzle.theme === exclude.theme)
+  return puzzle
 }
 
 type DailySave = { words: string[]; cells: string[]; elapsed: number }
@@ -138,10 +131,12 @@ const isDailySave = (v: unknown): v is DailySave =>
   isStringArray((v as DailySave).words) && isStringArray((v as DailySave).cells) &&
   typeof (v as DailySave).elapsed === 'number'
 
+const NO_PROGRESS: DailySave = { words: [], cells: [], elapsed: 0 }
+
 /** Today's daily progress, so a refresh resumes the game. */
 function savedDaily(day: number, puzzle: Puzzle): DailySave {
   const saved = loadDailyProgress('wordsearch', day, isDailySave)
-  return saved && saved.words.every((w) => puzzle.words.includes(w)) ? saved : { words: [], cells: [], elapsed: 0 }
+  return saved && saved.words.every((w) => puzzle.words.includes(w)) ? saved : NO_PROGRESS
 }
 
 export default function WordSearchPage() {
@@ -155,7 +150,8 @@ export default function WordSearchPage() {
 function WordSearch() {
   const day = useDailySeed()
   const [mode, setMode] = useState<GameMode>('daily')
-  const [puzzle, setPuzzle] = useState<Puzzle>(() => getDailyPuzzle(day))
+  const [difficulty, setDifficulty] = useState<Difficulty>(loadDifficulty)
+  const [puzzle, setPuzzle] = useState<Puzzle>(() => dailyPuzzle(day))
   const [start, setStart] = useState<Cell | null>(null)
   const [dragEnd, setDragEnd] = useState<Cell | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -172,15 +168,18 @@ function WordSearch() {
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [confettiId, setConfettiId] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(initial.elapsed)
-  const [bestTime, setBestTime] = useState<number | null>(() => getBestTime(puzzle.theme))
-  const gridRef = useRef<HTMLDivElement>(null)
+  const [bestTime, setBestTime] = useState<number | null>(() => getBestTime(bestTimeKey('daily', difficulty)))
 
-  function startPuzzle(next: Puzzle, progress: DailySave = { words: [], cells: [], elapsed: 0 }) {
+  const level = mode === 'daily' ? DAILY_DIFFICULTY : difficulty
+  const size = puzzle.size
+
+  function startPuzzle(next: Puzzle, nextMode: GameMode, nextDifficulty: Difficulty, progress = NO_PROGRESS) {
     closeStats()
     setPuzzle(next)
-    setBestTime(getBestTime(next.theme))
+    setBestTime(getBestTime(bestTimeKey(nextMode, nextDifficulty)))
     setStart(null)
     setDragEnd(null)
+    setDragging(false)
     setFoundWords(new Set(progress.words))
     setFoundCells(new Set(progress.cells))
     setStatus(progress.words.length === next.words.length ? 'won' : 'playing')
@@ -191,9 +190,23 @@ function WordSearch() {
   function switchMode(next: GameMode) {
     if (next === mode) return
     setMode(next)
-    // Daily comes back exactly as it was left.
-    if (next === 'daily') startPuzzle(getDailyPuzzle(day), savedDaily(day, getDailyPuzzle(day)))
-    else startPuzzle(getRandomPuzzle())
+    if (next === 'daily') {
+      // Daily comes back exactly as it was left.
+      const daily = dailyPuzzle(day)
+      startPuzzle(daily, next, difficulty, savedDaily(day, daily))
+    } else {
+      startPuzzle(randomPuzzle(difficulty), next, difficulty)
+    }
+  }
+
+  function chooseDifficulty(next: Difficulty) {
+    setDifficulty(next)
+    try {
+      localStorage.setItem(DIFFICULTY_KEY, next)
+    } catch {
+      // Not remembered: private browsing.
+    }
+    startPuzzle(randomPuzzle(next), mode, next)
   }
 
   useEffect(() => {
@@ -209,46 +222,41 @@ function WordSearch() {
 
   const evaluateSelection = useCallback(
     (from: Cell, to: Cell) => {
-      if (from[0] === to[0] && from[1] === to[1]) {
-        setStart(null)
-        setDragEnd(null)
-        return
-      }
-      const line = getLine(from, to)
-      if (!line) {
-        setShakeCell(to)
-        setTimeout(() => setShakeCell(null), 400)
-        setStart(null)
-        setDragEnd(null)
-        return
-      }
-      const forward = line.map(([r, c]) => puzzle.grid[r][c]).join('')
-      const backward = forward.split('').reverse().join('')
-      const match = puzzle.words.find((w) => (w === forward || w === backward) && !foundWords.has(w))
-
-      if (match) {
-        const nextFound = new Set(foundWords).add(match)
-        setFoundWords(nextFound)
-        if (nextFound.size === puzzle.words.length) {
-          setStatus('won')
-          recordResult({ game: 'wordsearch', mode, won: true, durationSeconds: elapsed, details: { theme: puzzle.theme } })
-          showStats(2000)
-          setBestTime(maybeUpdateBestTime(puzzle.theme, elapsed))
-          setConfettiId(Date.now())
-        }
-        setFoundCells((prev) => {
-          const next = new Set(prev)
-          line.forEach((c) => next.add(cellKey(c)))
-          return next
-        })
-      } else {
-        setShakeCell(to)
-        setTimeout(() => setShakeCell(null), 400)
-      }
       setStart(null)
       setDragEnd(null)
+      if (from[0] === to[0] && from[1] === to[1]) return
+      const line = getLine(from, to)
+      const forward = line ? line.map(([r, c]) => puzzle.grid[r][c]).join('') : ''
+      const backward = forward.split('').reverse().join('')
+      const match = line && puzzle.words.find((w) => (w === forward || w === backward) && !foundWords.has(w))
+
+      if (!match) {
+        setShakeCell(to)
+        setTimeout(() => setShakeCell(null), 400)
+        return
+      }
+      const nextFound = new Set(foundWords).add(match)
+      setFoundWords(nextFound)
+      setFoundCells((prev) => {
+        const next = new Set(prev)
+        line.forEach((c) => next.add(cellKey(c)))
+        return next
+      })
+      if (nextFound.size === puzzle.words.length) {
+        setStatus('won')
+        recordResult({
+          game: 'wordsearch',
+          mode,
+          won: true,
+          durationSeconds: elapsed,
+          details: { theme: puzzle.theme, difficulty: level },
+        })
+        showStats(2000)
+        setBestTime(maybeUpdateBestTime(bestTimeKey(mode, difficulty), elapsed))
+        setConfettiId(Date.now())
+      }
     },
-    [puzzle, foundWords, mode, elapsed, showStats]
+    [puzzle, foundWords, mode, elapsed, showStats, level, difficulty]
   )
 
   const handlePointerDown = useCallback(
@@ -265,32 +273,22 @@ function WordSearch() {
     [status, start, dragging, evaluateSelection]
   )
 
-  const cellFromPoint = useCallback((x: number, y: number): Cell | null => {
-    const el = document.elementFromPoint(x, y) as HTMLElement | null
-    const r = el?.dataset.row
-    const c = el?.dataset.col
-    if (r === undefined || c === undefined) return null
-    return [parseInt(r), parseInt(c)]
-  }, [])
+  const onCellPointerDown = (e: React.PointerEvent<HTMLButtonElement>) =>
+    handlePointerDown([Number(e.currentTarget.dataset.row), Number(e.currentTarget.dataset.col)])
 
   useEffect(() => {
-    if (!dragging) return
+    if (!dragging || !start) return
 
     function onMove(e: PointerEvent) {
-      if (!start) return
-      const cell = cellFromPoint(e.clientX, e.clientY)
-      if (cell) {
-        const line = getLine(start, cell)
-        if (line) setDragEnd(cell)
-      }
+      setDragEnd(snappedEnd(start!, e.clientX, e.clientY, size))
     }
 
     function onUp() {
       setDragging(false)
       // Lifting on the first letter keeps it selected, so the player can tap
       // the last letter next instead of dragging.
-      if (start && dragEnd && (start[0] !== dragEnd[0] || start[1] !== dragEnd[1])) {
-        evaluateSelection(start, dragEnd)
+      if (dragEnd && (start![0] !== dragEnd[0] || start![1] !== dragEnd[1])) {
+        evaluateSelection(start!, dragEnd)
       }
     }
 
@@ -300,23 +298,22 @@ function WordSearch() {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
     }
-  }, [dragging, start, dragEnd, cellFromPoint, evaluateSelection])
+  }, [dragging, start, dragEnd, size, evaluateSelection])
 
   /** Arrow keys move around the grid; Enter or Space picks the first, then the last letter; Escape cancels. */
   function handleGridKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (status !== 'playing') return
-    const rows = puzzle.grid.length, cols = puzzle.grid[0].length
     const moves: Record<string, Cell> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
     const move = moves[e.key]
     if (move) {
       e.preventDefault()
       const next: Cell = [
-        Math.min(rows - 1, Math.max(0, cursor[0] + move[0])),
-        Math.min(cols - 1, Math.max(0, cursor[1] + move[1])),
+        Math.min(size - 1, Math.max(0, cursor[0] + move[0])),
+        Math.min(size - 1, Math.max(0, cursor[1] + move[1])),
       ]
       setCursor(next)
       if (start && getLine(start, next)) setDragEnd(next)
-      document.querySelector<HTMLButtonElement>(`button[data-row="${next[0]}"][data-col="${next[1]}"]`)?.focus()
+      cellButton(next)?.focus()
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
       if (!start) {
@@ -334,8 +331,11 @@ function WordSearch() {
   const onCellFocus = (e: React.FocusEvent<HTMLButtonElement>) =>
     setCursor([Number(e.currentTarget.dataset.row), Number(e.currentTarget.dataset.col)])
 
+  const onDifficultyClick = (e: React.MouseEvent<HTMLButtonElement>) =>
+    chooseDifficulty(e.currentTarget.dataset.difficulty as Difficulty)
+
   function shareText() {
-    const label = mode === 'daily' ? 'Daily' : 'Practice'
+    const label = mode === 'daily' ? 'Daily' : `Practice, ${DIFFICULTIES[level].label}`
     return `BOMBANDS Word Search (${label}) — Found all ${puzzle.words.length} words in ${formatTime(elapsed)}! 🎉\nPlay: ${siteUrl('/games/wordsearch')}`
   }
 
@@ -343,8 +343,8 @@ function WordSearch() {
   const trailKeys = new Set((trailCells ?? []).map(cellKey))
 
   return (
-    <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-lg flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+    <main className="flex justify-center p-2 sm:p-6">
+      <div className="w-full max-w-3xl flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-3 sm:p-8 shadow-lg">
         {confettiId !== null && <Confetti key={confettiId} />}
 
         <div className="flex items-center gap-2">
@@ -356,7 +356,7 @@ function WordSearch() {
           <ModeToggle mode={mode} onChange={switchMode} />
           {mode === 'practice' && status === 'won' && (
             <button
-              onClick={() => startPuzzle(getRandomPuzzle(puzzle))}
+              onClick={() => startPuzzle(randomPuzzle(difficulty, puzzle), mode, difficulty)}
               className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
             >
               New puzzle
@@ -364,9 +364,32 @@ function WordSearch() {
           )}
         </div>
 
+        {mode === 'practice' && (
+          <div role="group" aria-label="Difficulty" className="flex gap-1 rounded-lg border border-gray-300 dark:border-gray-700 p-1">
+            {(Object.keys(DIFFICULTIES) as Difficulty[]).map((d) => (
+              <button
+                key={d}
+                data-difficulty={d}
+                onClick={onDifficultyClick}
+                aria-pressed={difficulty === d}
+                className={`px-3 py-1.5 rounded text-sm transition active:scale-95 ${
+                  difficulty === d
+                    ? 'bg-gray-900 text-white dark:bg-white dark:text-black font-semibold'
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'
+                }`}
+              >
+                {DIFFICULTIES[d].label} <span className="opacity-60 text-xs">{DIFFICULTIES[d].size}×{DIFFICULTIES[d].size}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
           {mode === 'daily' && <p>🔥 Streak: {stats.currentStreak}</p>}
-          <p>Theme: {puzzle.theme}</p>
+          <p>
+            Theme: <span className="font-semibold text-gray-900 dark:text-white">{puzzle.theme}</span>
+            {mode === 'daily' && <span> · {DIFFICULTIES[DAILY_DIFFICULTY].label}</span>}
+          </p>
           <p>
             ⏱ {formatTime(elapsed)}
             {bestTime !== null && <span className="ml-2">🏆 Best: {formatTime(bestTime)}</span>}
@@ -374,12 +397,16 @@ function WordSearch() {
         </div>
 
         <div
-          ref={gridRef}
-          className="grid gap-1 select-none touch-none"
+          className="grid w-full select-none touch-none"
           role="group"
           aria-label="Word search grid. Arrow keys move; Enter or Space selects the first and last letter of a word."
           onKeyDown={handleGridKeyDown}
-          style={{ gridTemplateColumns: `repeat(${puzzle.grid[0].length}, minmax(0, 1fr))` }}
+          style={{
+            gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+            // As large as the screen allows, up to 44px squares (the usual touch-target size).
+            maxWidth: `${size * 44}px`,
+            gap: size >= 12 ? '2px' : '4px',
+          }}
         >
           {puzzle.grid.flatMap((row, r) =>
             row.map((letter, c) => {
@@ -393,11 +420,12 @@ function WordSearch() {
                   key={key}
                   data-row={r}
                   data-col={c}
-                  onPointerDown={() => handlePointerDown([r, c])}
+                  onPointerDown={onCellPointerDown}
                   onFocus={onCellFocus}
                   tabIndex={cursor[0] === r && cursor[1] === c ? 0 : -1}
                   disabled={status !== 'playing'}
-                  className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded text-xs sm:text-sm font-bold uppercase border transition ${
+                  style={{ fontSize: `clamp(0.7rem, ${60 / size}vw, 1.15rem)` }}
+                  className={`aspect-square w-full flex items-center justify-center rounded font-bold uppercase border transition ${
                     isShaking ? 'shake' : ''
                   } ${
                     isFound
@@ -414,10 +442,14 @@ function WordSearch() {
           )}
         </div>
 
-        <p className="text-xs text-gray-400 dark:text-gray-600">
-          Tap a letter, then drag or tap the last letter of a word. Keyboard: arrows, then Enter on the first and last letter.
+        <p className="text-xs text-gray-500 dark:text-gray-500 text-center">
+          Drag across a word, or tap its first and last letter. Keyboard: arrows, then Enter on the first and last letter.
+          {level === 'hard' && ' Hard: words can run backwards.'}
         </p>
 
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          Found {foundWords.size} of {puzzle.words.length}
+        </p>
         <div className="flex flex-wrap gap-2 justify-center">
           {puzzle.words.map((word) => (
             <span
@@ -445,13 +477,17 @@ function WordSearch() {
           game="wordsearch"
           open={statsOpen}
           onClose={closeStats}
-          outcome={status === 'won' ? { tone: 'win', title: 'All found! 🎉', message: `${puzzle.theme} in ${formatTime(elapsed)}.` } : null}
+          outcome={
+            status === 'won'
+              ? { tone: 'win', title: 'All found! 🎉', message: `${puzzle.theme} (${DIFFICULTIES[level].label}) in ${formatTime(elapsed)}.` }
+              : null
+          }
           shareText={status === 'won' ? shareText : undefined}
           playAgain={
             status !== 'won'
               ? null
               : mode === 'practice'
-                ? { label: 'New puzzle', onClick: () => startPuzzle(getRandomPuzzle(puzzle)) }
+                ? { label: 'New puzzle', onClick: () => startPuzzle(randomPuzzle(difficulty, puzzle), mode, difficulty) }
                 : { label: 'Play practice', onClick: () => switchMode('practice') }
           }
         />
