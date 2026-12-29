@@ -24,10 +24,10 @@ Crossword, Word Search, Sudoku, Wordle, Scrabble and Hangman.
 | Game | Daily | What you get |
 |---|:-:|---|
 | **Crossword** | ✓ | A themed crossword generated for each day, plus practice puzzles by category. Tab moves between clues; Check, hints and pause. |
-| **Word Search** | ✓ | Grids generated from 12 themes, in Easy (8×8, forwards only), Medium (12×12, plus diagonals) and Hard (15×15, all eight directions). Drag, tap-tap or use the keyboard. Best times are saved. |
+| **Word Search** | ✓ | Grids generated from 12 themes, in Easy (8×8, forwards only), Medium (12×12, plus diagonals) and Hard (15×15, all eight directions). The daily gets harder through the week: Easy on Monday, Hard at the weekend. Drag, tap-tap or use the keyboard. Best times are saved. |
 | **Sudoku** | | Four difficulties, pencil notes, hints and a five-mistake limit. Full keyboard play. |
 | **Wordle** | ✓ | 2,198 answers and 6,446 allowed guesses, all built in, so it needs no outside service. Hard mode and a colour-blind palette. |
-| **Scrabble** | | An 11×11 board with bonus squares, a real 98-tile bag and tile swaps. Every word your tiles form is checked against a dictionary. You can type words in with the keyboard. |
+| **Scrabble** | | An 11×11 board with bonus squares, a real 98-tile bag and tile swaps (10 points each). Every word your tiles form is checked against a dictionary. You can type words in with the keyboard. |
 | **Hangman** | ✓ | Daily and practice words by category, with hints that cost a life. |
 
 ### Around the games
