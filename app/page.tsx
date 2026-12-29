@@ -79,10 +79,10 @@ export default function Home() {
     <main className="p-6 sm:p-8 max-w-5xl mx-auto">
       <div className="mb-8 max-w-2xl mx-auto">
         <Image
-          src={`${basePath}/banner.png`}
+          src={`${basePath}/banner.webp`}
           alt="BOMBANDS — six puzzles, one destination"
-          width={2816}
-          height={1536}
+          width={1344}
+          height={733}
           className="w-full h-auto rounded-2xl"
           priority
         />

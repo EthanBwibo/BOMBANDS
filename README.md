@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/banner.png" alt="BOMBANDS: six puzzles, one destination" width="720">
+  <img src="public/banner.webp" alt="BOMBANDS: six puzzles, one destination" width="720">
 </p>
 
 <p align="center">
