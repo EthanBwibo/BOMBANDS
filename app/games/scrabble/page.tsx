@@ -522,15 +522,15 @@ function Scrabble() {
                 <button
                   key={`${r}-${c}`}
                   onClick={() => onSquareClick(r, c)}
-                  aria-label={`Row ${r + 1}, column ${c + 1}: ${
+                  aria-label={`${
                     tile
-                      ? `${tile.letter.toUpperCase()}, ${LETTER_VALUES[tile.letter]} points${isPending ? ', just placed' : ''}`
+                      ? `${tile.letter.toUpperCase()} ${LETTER_VALUES[tile.letter]}, ${LETTER_VALUES[tile.letter] === 1 ? 'point' : 'points'}${isPending ? ', just placed' : ''}`
                       : bonus
-                        ? BONUS_NAMES[bonus]
+                        ? `${bonus}, ${BONUS_NAMES[bonus]}`
                         : isCenter
-                          ? 'centre star'
-                          : 'empty'
-                  }${isCursor ? `. Cursor, typing ${cursorDir === 'h' ? 'across' : 'down'}` : ''}`}
+                          ? 'Centre star'
+                          : 'Empty'
+                  }, row ${r + 1}, column ${c + 1}${isCursor ? `. Cursor, typing ${cursorDir === 'h' ? 'across' : 'down'}` : ''}`}
                   onDoubleClick={() => returnSingleTile(r, c)}
                   title={isPending ? 'Double-click to return to rack' : undefined}
                   className={`w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center relative text-[10px] sm:text-xs font-bold uppercase border transition ${
