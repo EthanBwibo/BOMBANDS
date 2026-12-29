@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { siteUrl } from '@/lib/basePath'
-import ClientOnly from '@/components/game/ClientOnly'
+import ClientOnly, { noop } from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
@@ -113,9 +113,50 @@ function Gallows({ wrongCount, dead }: { wrongCount: number; dead: boolean }) {
 
 export default function HangmanPage() {
   return (
-    <ClientOnly>
+    <ClientOnly label="Hangman" fallback={<HangmanSkeleton />}>
       <Hangman />
     </ClientOnly>
+  )
+}
+
+/** The empty gallows and keyboard, in the static page until the game loads. Same sizes as the game. */
+function HangmanSkeleton() {
+  return (
+    <main className="flex justify-center p-4 sm:p-6">
+      <div className="w-full max-w-lg flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Hangman</h1>
+          <StatsButton onClick={noop} />
+        </div>
+        <div className="flex gap-2 flex-wrap justify-center">
+          <ModeToggle mode="daily" onChange={noop} />
+          <button className="px-4 py-2 rounded bg-amber-400 text-gray-900">💡 Hint</button>
+        </div>
+        <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+          <p>🔥 Streak: …</p>
+          <p>Category: …</p>
+          <p>{MAX_WRONG} lives left</p>
+        </div>
+        <Gallows wrongCount={0} dead={false} />
+        <div className="h-10 sm:h-11" />
+        <div className="relative w-full mt-2">
+          <div className="relative flex flex-col gap-1.5">
+            {KEYBOARD_ROWS.map((row, i) => (
+              <div key={i} className="flex gap-1.5 justify-center">
+                {row.map((key) => (
+                  <div
+                    key={key}
+                    className="min-w-[2.25rem] sm:min-w-[2.5rem] px-2 py-3 sm:py-3.5 rounded text-sm font-semibold uppercase text-center border bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-white border-gray-400 dark:border-gray-600"
+                  >
+                    {key}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </main>
   )
 }
 

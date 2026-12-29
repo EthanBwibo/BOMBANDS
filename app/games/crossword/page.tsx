@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { siteUrl } from '@/lib/basePath'
-import ClientOnly from '@/components/game/ClientOnly'
+import ClientOnly, { noop } from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
@@ -252,9 +252,35 @@ function dailyCategory(day: number): string {
 
 const MAX_HINTS = 3
 
+/** The header and controls, in the static page until the game loads. Same sizes as the game. */
+function CrosswordSkeleton() {
+  return (
+    <main className="flex justify-center p-4 sm:p-6">
+      <div className="w-full max-w-3xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Crossword</h1>
+          <StatsButton onClick={noop} />
+        </div>
+        <div className="flex gap-2 flex-wrap justify-center">
+          <ModeToggle mode="daily" onChange={noop} />
+          <span className="px-4 py-2 rounded bg-indigo-500 text-white">⏸ Pause</span>
+          <span className="px-4 py-2 rounded bg-gray-500 text-white">✓ Check</span>
+          <span className="px-4 py-2 rounded bg-amber-400 text-gray-900">💡 Hint ({MAX_HINTS})</span>
+        </div>
+        <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+          <p>🔥 Streak: …</p>
+          <p>Category: …</p>
+          <p>⏱ 0:00</p>
+        </div>
+        {/* The grid's size depends on the puzzle, so it is left out. */}
+      </div>
+    </main>
+  )
+}
+
 export default function CrosswordPage() {
   return (
-    <ClientOnly>
+    <ClientOnly label="Crossword" fallback={<CrosswordSkeleton />}>
       <Crossword />
     </ClientOnly>
   )

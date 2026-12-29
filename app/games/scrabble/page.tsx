@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react'
 import { siteUrl } from '@/lib/basePath'
-import ClientOnly from '@/components/game/ClientOnly'
+import ClientOnly, { noop } from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ShareButton from '@/components/game/ShareButton'
 import LiveRegion, { useAnnouncer } from '@/components/game/LiveRegion'
@@ -94,9 +94,79 @@ function maybeUpdateBestScore(score: number): number {
 
 export default function ScrabblePage() {
   return (
-    <ClientOnly>
+    <ClientOnly label="Scrabble" fallback={<ScrabbleSkeleton />}>
       <Scrabble />
     </ClientOnly>
+  )
+}
+
+function ScrabbleHelp() {
+  return (
+    <p className="text-xs text-gray-600 dark:text-gray-400">
+      Tap a tile, then a board square. Or click a square and type: Space turns across/down, Enter submits, Backspace takes back a tile. Stuck? 🔁 Swap trades rack tiles for new ones, for {SWAP_COST} points. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
+    </p>
+  )
+}
+
+const SKELETON_BUTTON = 'px-4 py-2 rounded text-white font-semibold'
+
+/** The empty board and rack, in the static page until the game loads. Same sizes as the game. */
+function ScrabbleSkeleton() {
+  return (
+    <main className="flex justify-center p-4 sm:p-6">
+      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Scrabble</h1>
+          <StatsButton onClick={noop} />
+        </div>
+        <div className="flex items-center gap-4 text-sm text-gray-600 dark:text-gray-400">
+          <p>Score: <span className="font-bold text-gray-900 dark:text-white">0</span></p>
+          <p>🏆 Best: …</p>
+          <p>🎒 … left</p>
+          <span className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs">New round</span>
+        </div>
+        <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))` }}>
+          {Array.from({ length: BOARD_SIZE * BOARD_SIZE }, (_, i) => {
+            const r = Math.floor(i / BOARD_SIZE)
+            const c = i % BOARD_SIZE
+            const bonus = BONUS[`${r}-${c}`]
+            const isCenter = r === CENTER && c === CENTER
+            return (
+              <div
+                key={i}
+                className={`w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center text-[10px] sm:text-xs font-bold uppercase border ${
+                  bonus
+                    ? `${BONUS_STYLES[bonus]} border-gray-300 dark:border-gray-700`
+                    : isCenter
+                      ? 'bg-blue-100 dark:bg-blue-900/40 border-gray-300 dark:border-gray-700'
+                      : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700'
+                }`}
+              >
+                {isCenter ? '★' : bonus ? <span className="text-[7px] sm:text-[8px]">{bonus}</span> : ''}
+              </div>
+            )
+          })}
+        </div>
+        <div className="flex gap-2 flex-wrap justify-center">
+          <span className={`${SKELETON_BUTTON} bg-green-600 opacity-40`}>Submit word</span>
+          <span className={`${SKELETON_BUTTON} bg-gray-500 opacity-40`}>Recall all</span>
+          <span className={`${SKELETON_BUTTON} bg-purple-600`}>🔀 Shuffle</span>
+          <span className={`${SKELETON_BUTTON} bg-teal-700`}>
+            🔁 Swap <span className="font-normal opacity-90">(−{SWAP_COST})</span>
+          </span>
+          <span className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold">Share</span>
+        </div>
+        <div className="flex gap-1.5 flex-wrap justify-center mt-2">
+          {Array.from({ length: RACK_SIZE }, (_, i) => (
+            <div
+              key={i}
+              className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg border-2 shadow-md bg-amber-100 dark:bg-amber-900/70 border-amber-400 dark:border-amber-700"
+            />
+          ))}
+        </div>
+        <ScrabbleHelp />
+      </div>
+    </main>
   )
 }
 
@@ -666,9 +736,7 @@ function Scrabble() {
             )
           })}
         </div>
-        <p className="text-xs text-gray-600 dark:text-gray-400">
-          Tap a tile, then a board square. Or click a square and type: Space turns across/down, Enter submits, Backspace takes back a tile. Stuck? 🔁 Swap trades rack tiles for new ones, for {SWAP_COST} points. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
-        </p>
+        <ScrabbleHelp />
         <LiveRegion message={spoken} />
         <ResultModal
           game="scrabble"
