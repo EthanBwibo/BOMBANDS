@@ -126,9 +126,9 @@ export default function WordlePage() {
 function WordleSkeleton() {
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md flex flex-col items-center gap-4 sm:gap-6 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-md flex flex-col items-center gap-4 sm:gap-6 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Wordle</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Wordle</h1>
           <StatsButton onClick={noop} />
         </div>
         <div className="flex gap-2">
@@ -347,7 +347,7 @@ function Wordle() {
   // ── Render ─────────────────────────────────────────────
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md flex flex-col items-center gap-4 sm:gap-6 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-md flex flex-col items-center gap-4 sm:gap-6 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         <input
           ref={hiddenInputRef}
           type="text"
@@ -368,7 +368,7 @@ function Wordle() {
         {confettiId !== null && <Confetti key={confettiId} />}
 
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Wordle</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Wordle</h1>
           <StatsButton onClick={() => showStats()} />
         </div>
 
@@ -377,7 +377,7 @@ function Wordle() {
           {mode === 'practice' && status !== 'playing' && (
             <button
               onClick={() => newPracticeWord(target)}
-              className="px-4 py-2 rounded bg-blue-600 text-white transition active:scale-95 hover:brightness-110"
+              className="px-4 py-2 rounded-xl font-semibold bg-blue-600 text-white transition hover:brightness-110 btn-piece"
             >
               New word
             </button>

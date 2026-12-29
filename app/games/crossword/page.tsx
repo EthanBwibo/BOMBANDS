@@ -256,16 +256,16 @@ const MAX_HINTS = 3
 function CrosswordSkeleton() {
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-3xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-3xl flex flex-col items-center gap-4 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Crossword</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Crossword</h1>
           <StatsButton onClick={noop} />
         </div>
         <div className="flex gap-2 flex-wrap justify-center">
           <ModeToggle mode="daily" onChange={noop} />
-          <span className="px-4 py-2 rounded bg-indigo-500 text-white">⏸ Pause</span>
-          <span className="px-4 py-2 rounded bg-gray-500 text-white">✓ Check</span>
-          <span className="px-4 py-2 rounded bg-amber-400 text-gray-900">💡 Hint ({MAX_HINTS})</span>
+          <span className="px-4 py-2 rounded-xl font-semibold bg-indigo-500 text-white btn-piece">⏸ Pause</span>
+          <span className="px-4 py-2 rounded-xl font-semibold bg-gray-500 text-white btn-piece">✓ Check</span>
+          <span className="px-4 py-2 rounded-xl font-semibold bg-amber-400 text-gray-900 btn-piece">💡 Hint ({MAX_HINTS})</span>
         </div>
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
           <p>🔥 Streak: …</p>
@@ -583,11 +583,11 @@ function Crossword() {
 
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-3xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-3xl flex flex-col items-center gap-4 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         {confettiId !== null && <Confetti key={confettiId} />}
 
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Crossword</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Crossword</h1>
           <StatsButton onClick={() => showStats()} />
         </div>
 
@@ -596,7 +596,7 @@ function Crossword() {
           {mode === 'practice' && (
             <button
               onClick={() => startPuzzle(false, category)}
-              className="px-4 py-2 rounded bg-blue-600 text-white transition active:scale-95 hover:brightness-110"
+              className="px-4 py-2 rounded-xl font-semibold bg-blue-600 text-white transition hover:brightness-110 btn-piece"
             >
               New puzzle
             </button>
@@ -605,21 +605,21 @@ function Crossword() {
             <>
               <button
                 onClick={() => setIsPaused((p) => !p)}
-                className="px-4 py-2 rounded bg-indigo-500 text-white transition active:scale-95 hover:brightness-110"
+                className="px-4 py-2 rounded-xl font-semibold bg-indigo-500 text-white transition hover:brightness-110 btn-piece"
               >
                 {isPaused ? '▶ Resume' : '⏸ Pause'}
               </button>
               <button
                 onClick={handleCheck}
                 disabled={isPaused}
-                className="px-4 py-2 rounded bg-gray-500 text-white transition active:scale-95 hover:brightness-110 disabled:opacity-40"
+                className="px-4 py-2 rounded-xl font-semibold bg-gray-500 text-white transition hover:brightness-110 disabled:opacity-40 btn-piece"
               >
                 ✓ Check
               </button>
               <button
                 onClick={giveHint}
                 disabled={hintsUsed >= MAX_HINTS || isPaused}
-                className="px-4 py-2 rounded bg-amber-400 text-gray-900 transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="px-4 py-2 rounded-xl font-semibold bg-amber-400 text-gray-900 transition hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed btn-piece"
               >
                 💡 Hint ({MAX_HINTS - hintsUsed})
               </button>

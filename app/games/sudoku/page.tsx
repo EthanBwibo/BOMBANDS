@@ -172,10 +172,10 @@ const SKELETON_BUTTON =
 function SudokuSkeleton() {
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         <div className="w-full flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">🔢 Sudoku</h1>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Sudoku</h1>
             <StatsButton onClick={noop} />
           </div>
           <div className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
@@ -457,12 +457,12 @@ function Sudoku() {
 
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         {burst && <Confetti key={burst.id} emojis={burst.emojis} />}
 
         <div className="w-full flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">🔢 Sudoku</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Sudoku</h1>
           <StatsButton onClick={() => showStats()} />
         </div>
           <div className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
@@ -501,12 +501,12 @@ function Sudoku() {
         </div>
 
         {status === 'won' && (
-          <div className="win-pop w-full p-3 rounded-lg bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 text-center font-medium">
+          <div className="win-pop w-full p-3 rounded-2xl font-display text-lg bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 text-center font-medium">
             🎉 Solved in {formatTime(seconds)} with {mistakes} mistake{mistakes !== 1 ? 's' : ''}!
           </div>
         )}
         {status === 'lost' && (
-          <div className="win-pop w-full p-3 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 text-center font-medium">
+          <div className="win-pop w-full p-3 rounded-2xl font-display text-lg bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 text-center font-medium">
             💀 Out of chances — {MAX_MISTAKES} mistakes reached. The board is locked.
           </div>
         )}
@@ -583,7 +583,7 @@ function Sudoku() {
           <button
             onClick={() => setNoteMode((v) => !v)}
             disabled={status !== 'playing'}
-            className={`px-3 py-2 rounded-lg text-sm border transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`px-3 py-2 rounded-xl text-sm font-medium border-2 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
               noteMode
                 ? 'bg-yellow-400 border-yellow-500 text-black'
                 : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700'
@@ -594,14 +594,14 @@ function Sudoku() {
           <button
             onClick={handleErase}
             disabled={status !== 'playing'}
-            className="px-3 py-2 rounded-lg text-sm border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-3 py-2 rounded-xl text-sm font-medium border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             ⌫ Erase
           </button>
           <button
             onClick={handleHint}
             disabled={status !== 'playing'}
-            className="px-3 py-2 rounded-lg text-sm border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-3 py-2 rounded-xl text-sm font-medium border-2 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             💡 Hint
           </button>

@@ -39,8 +39,8 @@ export default function ForgotPasswordPage() {
 
   return (
     <main className="flex justify-center p-6">
-      <div className="w-full max-w-sm flex flex-col gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-6 sm:p-8 shadow-lg">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white text-center">Reset your password</h1>
+      <div className="w-full max-w-sm flex flex-col gap-4 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-6 sm:p-8 piece">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white text-center">Reset your password</h1>
 
         {sent ? (
           <div role="status" className="flex flex-col gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -69,7 +69,7 @@ export default function ForgotPasswordPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+              className="px-3 py-2 rounded-full border-2 font-semibold border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
             />
 
             {error && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
@@ -77,7 +77,7 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-brand text-white font-semibold transition hover:brightness-110 disabled:opacity-50 btn-piece"
             >
               {loading ? 'Sending...' : 'Send reset link'}
             </button>

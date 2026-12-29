@@ -74,32 +74,54 @@ const HOVER_PREVIEWS: Record<GameSlug, React.ReactNode> = {
   hangman: <div className="text-2xl leading-none">🅰️🅱️❓😵🪑</div>,
 }
 
+/** "PLAY" spelt in letter tiles, one per game colour, each slightly tilted. */
+const TITLE_TILES = [
+  { letter: 'P', color: '#facc15', tilt: -6 },
+  { letter: 'L', color: '#fb923c', tilt: 4 },
+  { letter: 'A', color: '#4ade80', tilt: -3 },
+  { letter: 'Y', color: '#38bdf8', tilt: 5 },
+]
+
 export default function Home() {
   return (
-    <main className="p-6 sm:p-8 max-w-5xl mx-auto">
+    <main className="p-6 sm:p-8 max-w-5xl mx-auto w-full">
       <div className="mb-8 max-w-2xl mx-auto">
         <Image
           src={`${basePath}/banner.webp`}
           alt="BOMBANDS — six puzzles, one destination"
           width={1344}
           height={733}
-          className="w-full h-auto rounded-2xl"
+          className="w-full h-auto rounded-3xl piece -rotate-1"
           priority
         />
       </div>
 
-      <h1 className="text-2xl sm:text-3xl font-bold mb-1 text-center">Play a game</h1>
-      <p className="text-gray-500 dark:text-gray-400 mb-8 text-center">Pick your puzzle to get started.</p>
+      <h1 className="mb-2 flex justify-center">
+        <span className="sr-only">Play a game</span>
+        <span aria-hidden="true" className="flex gap-1.5 sm:gap-2">
+          {TITLE_TILES.map(({ letter, color, tilt }, i) => (
+            <span
+              key={i}
+              className="tile-drop w-11 h-11 sm:w-14 sm:h-14 flex items-center justify-center rounded-xl text-2xl sm:text-3xl font-bold text-gray-900 piece [--piece-depth:4px] [--piece-edge:rgb(0_0_0/0.25)]"
+              style={{ backgroundColor: color, '--tilt': `${tilt}deg`, animationDelay: `${i * 90}ms` } as React.CSSProperties}
+            >
+              {letter}
+            </span>
+          ))}
+        </span>
+      </h1>
+      <p className="text-gray-600 dark:text-gray-400 mb-10 text-center font-display text-lg">Pick your puzzle to get started.</p>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6">
         {GAMES.map((game) => (
           <Link
             key={game.href}
             href={game.href}
-            className="group relative overflow-hidden border border-gray-300 dark:border-gray-800 rounded-2xl p-6 text-center transition hover:shadow-lg hover:-translate-y-1 hover:border-gray-400 dark:hover:border-gray-600"
+            style={{ '--piece-edge': game.accent } as React.CSSProperties}
+            className="group relative overflow-hidden border-2 border-gray-900/10 dark:border-white/10 bg-white dark:bg-gray-900 rounded-3xl p-6 text-center piece transition-[transform,box-shadow] duration-150 hover:-translate-y-1 hover:[--piece-depth:10px] active:translate-y-1 active:[--piece-depth:2px]"
           >
             <div
-              className={`relative w-16 h-16 mx-auto mb-3 rounded-xl overflow-hidden shadow-inner transition group-hover:scale-110 ${game.tileColor}`}
+              className={`relative w-16 h-16 mx-auto mb-3 rounded-2xl overflow-hidden shadow-inner transition duration-300 group-hover:scale-110 group-hover:-rotate-6 ${game.tileColor}`}
             >
               <Image
                 src={`${basePath}${game.tileImage}`}
@@ -108,24 +130,18 @@ export default function Home() {
                 className="object-contain p-1"
               />
             </div>
-            <div className="font-semibold">{game.name}</div>
+            <div className="font-display font-semibold text-lg">{game.name}</div>
             <GameTileStatus game={game.slug} />
 
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/85 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity rounded-2xl"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gray-950/90 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity rounded-3xl"
             >
               {HOVER_PREVIEWS[game.slug]}
             </div>
           </Link>
         ))}
       </div>
-
-      <footer className="mt-12 text-center">
-        <p className="font-bold text-sm tracking-widest uppercase text-gray-600 dark:text-gray-400">
-          Six Puzzles • One Destination
-        </p>
-      </footer>
     </main>
   )
 }
