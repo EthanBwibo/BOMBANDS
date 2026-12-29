@@ -121,13 +121,14 @@ export default function Home() {
             className="group relative overflow-hidden border-2 border-gray-900/10 dark:border-white/10 bg-white dark:bg-gray-900 rounded-3xl p-6 text-center piece transition-[transform,box-shadow] duration-150 hover:-translate-y-1 hover:[--piece-depth:10px] active:translate-y-1 active:[--piece-depth:2px]"
           >
             <div
-              className={`relative w-16 h-16 mx-auto mb-3 rounded-2xl overflow-hidden shadow-inner transition duration-300 group-hover:scale-110 group-hover:-rotate-6 ${game.tileColor}`}
+              className="relative w-20 h-20 mx-auto mb-3 drop-shadow-md transition duration-300 group-hover:scale-110 group-hover:-rotate-6"
             >
               <Image
                 src={`${basePath}${game.tileImage}`}
                 alt=""
                 fill
-                className="object-contain p-1"
+                sizes="80px"
+                className="object-contain"
               />
             </div>
             <div className="font-display font-semibold text-lg">{game.name}</div>
