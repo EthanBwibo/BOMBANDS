@@ -6,6 +6,9 @@ import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
+import PackToggle from '@/components/game/PackToggle'
+import { PACKS, loadPack, savePack, type PackId } from '@/lib/wordpacks'
+import { THEMES, type Theme } from '@/lib/wordsearch/themes'
 import { formatTime } from '@/lib/game/format'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { recordResult, useGameStats } from '@/lib/stats'
@@ -116,12 +119,15 @@ function loadDifficulty(): Difficulty {
   return 'easy'
 }
 
-function randomPuzzle(difficulty: Difficulty, exclude?: Puzzle): Puzzle {
-  let puzzle: Puzzle
-  do {
-    puzzle = generatePuzzle(Math.floor(Math.random() * 2 ** 31), difficulty)
-  } while (exclude && puzzle.theme === exclude.theme)
-  return puzzle
+function packThemes(pack: PackId): Theme[] {
+  if (pack === 'classic') return THEMES
+  return PACKS[pack].categories.map((c) => ({ name: c.name, words: c.words.map((w) => w.word) }))
+}
+
+function randomPuzzle(difficulty: Difficulty, pack: PackId, exclude?: Puzzle): Puzzle {
+  const themes = packThemes(pack).filter((t) => t.name !== exclude?.theme)
+  const theme = themes[Math.floor(Math.random() * themes.length)]
+  return generatePuzzle(Math.floor(Math.random() * 2 ** 31), difficulty, theme)
 }
 
 type DailySave = { words: string[]; cells: string[]; elapsed: number }
@@ -151,6 +157,7 @@ function WordSearch() {
   const day = useDailySeed()
   const [mode, setMode] = useState<GameMode>('daily')
   const [difficulty, setDifficulty] = useState<Difficulty>(loadDifficulty)
+  const [pack, setPack] = useState<PackId>(loadPack)
   const [puzzle, setPuzzle] = useState<Puzzle>(() => dailyPuzzle(day))
   const [start, setStart] = useState<Cell | null>(null)
   const [dragEnd, setDragEnd] = useState<Cell | null>(null)
@@ -195,7 +202,7 @@ function WordSearch() {
       const daily = dailyPuzzle(day)
       startPuzzle(daily, next, difficulty, savedDaily(day, daily))
     } else {
-      startPuzzle(randomPuzzle(difficulty), next, difficulty)
+      startPuzzle(randomPuzzle(difficulty, pack), next, difficulty)
     }
   }
 
@@ -206,7 +213,14 @@ function WordSearch() {
     } catch {
       // Not remembered: private browsing.
     }
-    startPuzzle(randomPuzzle(next), mode, next)
+    startPuzzle(randomPuzzle(next, pack), mode, next)
+  }
+
+  function choosePack(next: PackId) {
+    if (next === pack) return
+    setPack(next)
+    savePack(next)
+    startPuzzle(randomPuzzle(difficulty, next), mode, difficulty)
   }
 
   useEffect(() => {
@@ -249,14 +263,14 @@ function WordSearch() {
           mode,
           won: true,
           durationSeconds: elapsed,
-          details: { theme: puzzle.theme, difficulty: level },
+          details: { theme: puzzle.theme, difficulty: level, pack: mode === 'daily' ? 'classic' : pack },
         })
         showStats(2000)
         setBestTime(maybeUpdateBestTime(bestTimeKey(mode, difficulty), elapsed))
         setConfettiId(Date.now())
       }
     },
-    [puzzle, foundWords, mode, elapsed, showStats, level, difficulty]
+    [puzzle, foundWords, mode, elapsed, showStats, level, difficulty, pack]
   )
 
   const handlePointerDown = useCallback(
@@ -356,13 +370,15 @@ function WordSearch() {
           <ModeToggle mode={mode} onChange={switchMode} />
           {mode === 'practice' && status === 'won' && (
             <button
-              onClick={() => startPuzzle(randomPuzzle(difficulty, puzzle), mode, difficulty)}
+              onClick={() => startPuzzle(randomPuzzle(difficulty, pack, puzzle), mode, difficulty)}
               className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
             >
               New puzzle
             </button>
           )}
         </div>
+
+        {mode === 'practice' && <PackToggle pack={pack} onChange={choosePack} />}
 
         {mode === 'practice' && (
           <div role="group" aria-label="Difficulty" className="flex gap-1 rounded-lg border border-gray-300 dark:border-gray-700 p-1">
@@ -487,7 +503,7 @@ function WordSearch() {
             status !== 'won'
               ? null
               : mode === 'practice'
-                ? { label: 'New puzzle', onClick: () => startPuzzle(randomPuzzle(difficulty, puzzle), mode, difficulty) }
+                ? { label: 'New puzzle', onClick: () => startPuzzle(randomPuzzle(difficulty, pack, puzzle), mode, difficulty) }
                 : { label: 'Play practice', onClick: () => switchMode('practice') }
           }
         />

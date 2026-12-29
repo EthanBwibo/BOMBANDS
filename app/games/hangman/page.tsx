@@ -6,6 +6,8 @@ import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
+import PackToggle from '@/components/game/PackToggle'
+import { PACKS, loadPack, savePack, type PackId } from '@/lib/wordpacks'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
@@ -13,7 +15,9 @@ import { isStringArray, loadDailyProgress, saveDailyProgress } from '@/lib/game/
 
 const MAX_WRONG = 6
 
-const WORDS: { word: string; category: string }[] = [
+type Entry = { word: string; category: string; clue?: string }
+
+const WORDS: Entry[] = [
   { word: 'react', category: 'Tech' },
   { word: 'server', category: 'Tech' },
   { word: 'client', category: 'Tech' },
@@ -65,12 +69,17 @@ function getDailyEntry(day: number) {
   return WORDS[day % WORDS.length]
 }
 
-function getRandomEntry(exclude?: string) {
-  let entry = WORDS[Math.floor(Math.random() * WORDS.length)]
-  while (entry.word === exclude) {
-    entry = WORDS[Math.floor(Math.random() * WORDS.length)]
-  }
-  return entry
+/** Practice words for a pack (Classic is this game's own list). */
+function packEntries(pack: PackId): Entry[] {
+  if (pack === 'classic') return WORDS
+  return PACKS[pack].categories.flatMap((c) =>
+    c.words.map((w) => ({ word: w.word.toLowerCase(), category: c.name, clue: w.clue }))
+  )
+}
+
+function getRandomEntry(pack: PackId, exclude?: string): Entry {
+  const pool = packEntries(pack).filter((e) => e.word !== exclude)
+  return pool[Math.floor(Math.random() * pool.length)]
 }
 
 const LOSS_EMOJIS = ['💀', '⚰️', '🪦']
@@ -114,7 +123,8 @@ type Burst = { id: number; emojis?: string[] }
 function Hangman() {
   const day = useDailySeed()
   const [mode, setMode] = useState<GameMode>('daily')
-  const [entry, setEntry] = useState(() => getDailyEntry(day))
+  const [entry, setEntry] = useState<Entry>(() => getDailyEntry(day))
+  const [pack, setPack] = useState<PackId>(loadPack)
   const [guessedLetters, setGuessedLetters] = useState<Set<string>>(() => savedDaily(day).letters)
   const [hintsUsed, setHintsUsed] = useState(() => savedDaily(day).hints)
   const [status, setStatus] = useState<Status>(() => statusOf(entry.word, guessedLetters, hintsUsed))
@@ -139,7 +149,7 @@ function Hangman() {
   const livesUsed = wrongCount + hintsUsed
   const livesLeft = MAX_WRONG - livesUsed
 
-  function startRound(next: { word: string; category: string }, progress = { letters: new Set<string>(), hints: 0 }) {
+  function startRound(next: Entry, progress = { letters: new Set<string>(), hints: 0 }) {
     closeStats()
     setEntry(next)
     setGuessedLetters(progress.letters)
@@ -152,7 +162,14 @@ function Hangman() {
     setMode(next)
     // Daily comes back exactly as it was left.
     if (next === 'daily') startRound(getDailyEntry(day), savedDaily(day))
-    else startRound(getRandomEntry())
+    else startRound(getRandomEntry(pack))
+  }
+
+  function choosePack(next: PackId) {
+    if (next === pack) return
+    setPack(next)
+    savePack(next)
+    startRound(getRandomEntry(next))
   }
 
   /** Apply a new set of revealed letters and hint count, ending the game if decided. */
@@ -170,12 +187,12 @@ function Hangman() {
         mode,
         won,
         score: won ? MAX_WRONG - (wrong + hints) : 0,
-        details: { category: entry.category, hints },
+        details: { category: entry.category, hints, pack: mode === 'daily' ? 'classic' : pack },
       })
       setBurst({ id: Date.now(), emojis: won ? undefined : LOSS_EMOJIS })
       showStats(won ? 2000 : 1200)
     },
-    [target, mode, entry.category, showStats]
+    [target, mode, entry.category, showStats, pack]
   )
 
   const guessLetter = useCallback(
@@ -243,7 +260,7 @@ function Hangman() {
           <ModeToggle mode={mode} onChange={switchMode} />
           {mode === 'practice' && status !== 'playing' && (
             <button
-              onClick={() => startRound(getRandomEntry(target))}
+              onClick={() => startRound(getRandomEntry(pack, target))}
               className="px-4 py-2 rounded bg-blue-500 text-white transition active:scale-95 hover:brightness-110"
             >
               New word
@@ -260,9 +277,12 @@ function Hangman() {
           )}
         </div>
 
+        {mode === 'practice' && <PackToggle pack={pack} onChange={choosePack} />}
+
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
           {mode === 'daily' && <p>🔥 Streak: {stats.currentStreak}</p>}
           <p>Category: {category}</p>
+          {entry.clue && <p>Means: <span className="font-semibold">“{entry.clue}”</span></p>}
           <p className={dangerRatio >= 0.8 ? 'text-red-500 font-semibold' : ''}>{livesLeft} lives left</p>
         </div>
 
@@ -344,7 +364,7 @@ function Hangman() {
             status === 'playing'
               ? null
               : mode === 'practice'
-                ? { label: 'New word', onClick: () => startRound(getRandomEntry(target)) }
+                ? { label: 'New word', onClick: () => startRound(getRandomEntry(pack, target)) }
                 : { label: 'Play practice', onClick: () => switchMode('practice') }
           }
         />
