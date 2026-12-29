@@ -10,9 +10,9 @@ import { authErrorMessage } from '@/lib/authErrors'
 const CARD =
   'w-full max-w-sm flex flex-col gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-6 sm:p-8 shadow-lg'
 const INPUT =
-  'px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white'
+  'px-3 py-2 rounded-full border-2 font-semibold border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white'
 const BUTTON =
-  'px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold text-center transition active:scale-95 hover:brightness-110 disabled:opacity-50'
+  'px-4 py-2 rounded-xl bg-brand text-white font-semibold text-center transition hover:brightness-110 disabled:opacity-50 btn-piece'
 
 /**
  * Supabase leaves an error in the address when a reset link is expired or
@@ -52,7 +52,7 @@ function UpdatePasswordForm() {
   if (done) {
     return (
       <div className={CARD}>
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white text-center">Password updated</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white text-center">Password updated</h1>
         <p role="status" className="text-sm text-center text-gray-700 dark:text-gray-300">
           You&apos;re logged in with your new password.
         </p>
@@ -73,7 +73,7 @@ function UpdatePasswordForm() {
   if (!user) {
     return (
       <div className={CARD}>
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white text-center">Link not valid</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white text-center">Link not valid</h1>
         <p role="alert" className="text-sm text-center text-gray-700 dark:text-gray-300">
           {linkError ?? 'Open the reset link from your email to set a new password.'}
         </p>
@@ -84,7 +84,7 @@ function UpdatePasswordForm() {
 
   return (
     <div className={CARD}>
-      <h1 className="text-xl font-bold text-gray-900 dark:text-white text-center">Set a new password</h1>
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-white text-center">Set a new password</h1>
       <p className="text-sm text-center text-gray-600 dark:text-gray-400">for {user.email}</p>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <input

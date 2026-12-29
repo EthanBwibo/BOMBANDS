@@ -73,8 +73,8 @@ export default function SignupPage() {
 
   return (
     <main className="flex justify-center p-6">
-      <div className="w-full max-w-sm flex flex-col gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-6 sm:p-8 shadow-lg">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white text-center">
+      <div className="w-full max-w-sm flex flex-col gap-4 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-6 sm:p-8 piece">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white text-center">
           {checkEmail ? 'Confirm your email' : 'Sign up'}
         </h1>
 
@@ -91,7 +91,7 @@ export default function SignupPage() {
             <ResendConfirmation email={email} />
             <Link
               href="/login"
-              className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold text-center transition active:scale-95 hover:brightness-110"
+              className="px-4 py-2 rounded-xl bg-brand text-white font-semibold text-center transition hover:brightness-110 btn-piece"
             >
               I&apos;ve confirmed, log in
             </Link>
@@ -106,21 +106,21 @@ export default function SignupPage() {
             placeholder="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+            className="px-3 py-2 rounded-full border-2 font-semibold border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
           <input
             type="password"
             placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+            className="px-3 py-2 rounded-full border-2 font-semibold border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
           <input
             type="password"
             placeholder="Confirm password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="px-3 py-2 rounded border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+            className="px-3 py-2 rounded-full border-2 font-semibold border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
 
           {error && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
@@ -128,7 +128,7 @@ export default function SignupPage() {
           <button
             type="submit"
             disabled={loading}
-            className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-50"
+            className="px-4 py-2 rounded-xl bg-brand text-white font-semibold transition hover:brightness-110 disabled:opacity-50 btn-piece"
           >
             {loading ? 'Creating account...' : 'Sign up'}
           </button>
