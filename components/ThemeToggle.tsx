@@ -26,7 +26,7 @@ export default function ThemeToggle() {
       onClick={toggleTheme}
       aria-label="Dark theme"
       aria-pressed={isDark}
-      className="px-3 py-1.5 rounded border border-gray-400 dark:border-gray-600 text-sm"
+      className="w-9 h-9 inline-flex items-center justify-center rounded-full border-2 border-gray-900/10 dark:border-white/15 bg-white/70 dark:bg-gray-800/70 text-sm transition hover:rotate-12 active:scale-90"
     >
       {/* CSS picks the icon from the class the inline script set, so the right one shows before React loads. */}
       <span aria-hidden="true" className="dark:hidden">🌙</span>
