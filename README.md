@@ -132,6 +132,6 @@ Share previews use the production domain automatically on Vercel. Elsewhere, set
 
 ## Team
 
-| Admission No. | Name | Role |
-|---|---|---|
-| 166488 | Bwibo Ethan Nimrod | Repo owner / SWE |
+| Name | Role |
+|---|---|
+| Bwibo Ethan Nimrod | Repo owner / SWE |
