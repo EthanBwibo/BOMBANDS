@@ -24,7 +24,7 @@ export default function Navbar() {
   const { user } = useAuth()
 
   async function handleLogout() {
-    await supabase.auth.signOut()
+    await supabase?.auth.signOut()
   }
 
   return (

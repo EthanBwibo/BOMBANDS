@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { siteUrl } from '@/lib/basePath'
 
 const MAX_WRONG = 6
 
@@ -223,7 +224,7 @@ export default function HangmanPage() {
 
   async function handleShare() {
     const label = mode === 'daily' ? 'Daily' : 'Practice'
-    const text = `BOMBANDS Hangman (${label}) — ${status === 'won' ? `Won with ${livesLeft} lives left! 🎉` : 'Lost this one 💀'}\nPlay: https://is-project-2026.github.io/bombands-166488/games/hangman`
+    const text = `BOMBANDS Hangman (${label}) — ${status === 'won' ? `Won with ${livesLeft} lives left! 🎉` : 'Lost this one 💀'}\nPlay: ${siteUrl('/games/hangman')}`
     await navigator.clipboard.writeText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)

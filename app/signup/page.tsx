@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabaseClient'
+import { supabase, AUTH_UNAVAILABLE_MESSAGE } from '@/lib/supabaseClient'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -26,6 +26,10 @@ export default function SignupPage() {
     const validationError = validate()
     if (validationError) {
         setError(validationError)
+        return
+    }
+    if (!supabase) {
+        setError(AUTH_UNAVAILABLE_MESSAGE)
         return
     }
 

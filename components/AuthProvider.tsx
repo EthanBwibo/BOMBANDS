@@ -14,9 +14,12 @@ const AuthContext = createContext<AuthContextType>({ user: null, session: null, 
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(true)
+  // Without a Supabase client there is no session to wait for.
+  const [loading, setLoading] = useState(supabase !== null)
 
   useEffect(() => {
+    if (!supabase) return
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
       setLoading(false)
