@@ -280,7 +280,7 @@ function WordSearch() {
         setConfettiId(Date.now())
       }
     },
-    [puzzle, foundWords, mode, elapsed, showStats, level, difficulty, pack, announce]
+    [puzzle, foundWords, mode, elapsed, showStats, level, difficulty, pack, announce, day]
   )
 
   const handlePointerDown = useCallback(
