@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { siteUrl } from '@/lib/basePath'
-import ClientOnly from '@/components/game/ClientOnly'
+import ClientOnly, { noop } from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
@@ -148,9 +148,42 @@ function savedDaily(day: number, puzzle: Puzzle): DailySave {
   return saved && saved.words.every((w) => puzzle.words.includes(w)) ? saved : NO_PROGRESS
 }
 
+/**
+ * The header, an empty grid and the instructions, in the static page until the
+ * game loads. The daily's grid size depends on the weekday, so the empty grid
+ * is Medium's size; on phones every size fills the width anyway.
+ */
+function WordSearchSkeleton() {
+  return (
+    <main className="flex justify-center p-2 sm:p-6">
+      <div className="w-full max-w-3xl flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-3 sm:p-8 shadow-lg">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Word Search</h1>
+          <StatsButton onClick={noop} />
+        </div>
+        <div className="flex gap-2 flex-wrap justify-center">
+          <ModeToggle mode="daily" onChange={noop} />
+        </div>
+        <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+          <p>🔥 Streak: …</p>
+          <p>Theme: …</p>
+          <p>⏱ 0:00</p>
+        </div>
+        <div
+          className="w-full aspect-square rounded bg-gray-200/60 dark:bg-gray-800/60"
+          style={{ maxWidth: `${DIFFICULTIES.medium.size * 44}px` }}
+        />
+        <p className="text-xs text-gray-600 dark:text-gray-400 text-center">
+          Drag across a word, or tap its first and last letter. Keyboard: arrows, then Enter on the first and last letter.
+        </p>
+      </div>
+    </main>
+  )
+}
+
 export default function WordSearchPage() {
   return (
-    <ClientOnly>
+    <ClientOnly label="Word Search" fallback={<WordSearchSkeleton />}>
       <WordSearch />
     </ClientOnly>
   )

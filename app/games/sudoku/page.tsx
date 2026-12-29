@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { siteUrl } from '@/lib/basePath'
-import ClientOnly from '@/components/game/ClientOnly'
+import ClientOnly, { noop } from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ShareButton from '@/components/game/ShareButton'
 import LiveRegion, { useAnnouncer } from '@/components/game/LiveRegion'
@@ -159,9 +159,80 @@ const LOSS_EMOJIS = ['💀', '😵', '🔴']
 
 export default function SudokuPage() {
   return (
-    <ClientOnly>
+    <ClientOnly label="Sudoku" fallback={<SudokuSkeleton />}>
       <Sudoku />
     </ClientOnly>
+  )
+}
+
+const SKELETON_BUTTON =
+  'px-3 py-2 rounded-lg text-sm border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white'
+
+/** The empty board and number pad, in the static page until the game loads. Same sizes as the game. */
+function SudokuSkeleton() {
+  return (
+    <main className="flex justify-center p-4 sm:p-6">
+      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+        <div className="w-full flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">🔢 Sudoku</h1>
+            <StatsButton onClick={noop} />
+          </div>
+          <div className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
+            <span className="font-mono">0:00</span>
+            <span className="text-red-600 dark:text-red-400">Mistakes: 0/{MAX_MISTAKES}</span>
+          </div>
+        </div>
+        <p className="text-sm text-gray-500 dark:text-gray-400">🔥 Streak: …</p>
+        <div className="w-full flex flex-wrap items-center gap-2">
+          {['easy', 'medium', 'hard', 'expert'].map((d) => (
+            <span
+              key={d}
+              className={`px-3 py-1 rounded-full text-sm capitalize border ${
+                d === 'medium'
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600'
+              }`}
+            >
+              {d}
+            </span>
+          ))}
+          <span className="ml-auto px-3 py-1 rounded-full text-sm border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white">
+            New game
+          </span>
+        </div>
+        <div className="grid grid-cols-9 border-2 border-gray-800 dark:border-gray-300 w-full aspect-square">
+          {Array.from({ length: SIZE * SIZE }, (_, i) => {
+            const r = Math.floor(i / SIZE)
+            const c = i % SIZE
+            const borderRight =
+              (c + 1) % BOX === 0 && c !== SIZE - 1
+                ? 'border-r-2 border-r-gray-800 dark:border-r-gray-300'
+                : 'border-r border-r-gray-300 dark:border-r-gray-700'
+            const borderBottom =
+              (r + 1) % BOX === 0 && r !== SIZE - 1
+                ? 'border-b-2 border-b-gray-800 dark:border-b-gray-300'
+                : 'border-b border-b-gray-300 dark:border-b-gray-700'
+            return <div key={i} className={`aspect-square bg-white dark:bg-gray-900 ${borderRight} ${borderBottom}`} />
+          })}
+        </div>
+        <div className="flex items-center justify-center gap-2">
+          <span className={SKELETON_BUTTON}>✏️ Notes Off</span>
+          <span className={SKELETON_BUTTON}>⌫ Erase</span>
+          <span className={SKELETON_BUTTON}>💡 Hint</span>
+        </div>
+        <div className="grid grid-cols-9 gap-1 w-full">
+          {Array.from({ length: 9 }, (_, i) => (
+            <div
+              key={i}
+              className="aspect-square flex items-center justify-center rounded-lg border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white text-lg font-medium"
+            >
+              {i + 1}
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
   )
 }
 

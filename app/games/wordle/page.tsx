@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { siteUrl } from '@/lib/basePath'
-import ClientOnly from '@/components/game/ClientOnly'
+import ClientOnly, { noop } from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
@@ -116,9 +116,65 @@ function buildShareText(guesses: string[], target: string, mode: GameMode, hard:
 
 export default function WordlePage() {
   return (
-    <ClientOnly>
+    <ClientOnly label="Wordle" fallback={<WordleSkeleton />}>
       <Wordle />
     </ClientOnly>
+  )
+}
+
+/** The empty board and keyboard, in the static page until the game loads. Same sizes as the game. */
+function WordleSkeleton() {
+  return (
+    <main className="flex justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md flex flex-col items-center gap-4 sm:gap-6 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Wordle</h1>
+          <StatsButton onClick={noop} />
+        </div>
+        <div className="flex gap-2">
+          <ModeToggle mode="daily" onChange={noop} />
+        </div>
+        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+          <input type="checkbox" readOnly checked={false} className="accent-green-600 w-4 h-4" />
+          Hard mode
+        </label>
+        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 -mt-2 sm:-mt-4">
+          <input type="checkbox" readOnly checked={false} className="accent-orange-500 w-4 h-4" />
+          Colour-blind colours (orange and blue)
+        </label>
+        <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+          <p>🔥 Streak: …</p>
+          <p>Guess … of {MAX_GUESSES}</p>
+        </div>
+        <div className="flex flex-col gap-1">
+          {Array.from({ length: MAX_GUESSES }, (_, row) => (
+            <div key={row} className="flex gap-1">
+              {Array.from({ length: WORD_LENGTH }, (_, col) => (
+                <div key={col} className="w-10 h-10 sm:w-12 sm:h-12 border-2 border-gray-400 dark:border-gray-600" />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col gap-1 mt-2 w-full">
+          {KEYBOARD_ROWS.map((row, i) => (
+            <div key={i} className="flex gap-1 justify-center">
+              {row.map((key) => (
+                <div
+                  key={key}
+                  className={`min-w-0 py-3 rounded text-xs sm:text-sm font-semibold uppercase text-center border border-gray-400 dark:border-gray-600 ${
+                    key === 'enter' || key === 'backspace'
+                      ? 'flex-[1.5] max-w-[4.25rem] text-[10px] sm:text-xs bg-gray-300 text-gray-900 dark:bg-gray-700 dark:text-white'
+                      : 'flex-1 max-w-[2.75rem] bg-gray-200 text-gray-900 dark:bg-gray-800 dark:text-white'
+                  }`}
+                >
+                  {key === 'backspace' ? '⌫' : key}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
   )
 }
 
