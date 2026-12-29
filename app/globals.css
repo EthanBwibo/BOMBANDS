@@ -87,21 +87,23 @@ body {
   }
 }
 
+/* The tilt is a static `rotate`, so the drop-in only animates transform and opacity.
+   No var() in the keyframes lets Chrome run it on the compositor without repainting the tiles each frame. */
 @keyframes tile-drop {
-  0% { transform: translateY(-1.5rem) rotate(var(--tilt, 0deg)) scale(0.6); opacity: 0; }
-  60% { transform: translateY(0.2rem) rotate(var(--tilt, 0deg)) scale(1.05); opacity: 1; }
-  100% { transform: translateY(0) rotate(var(--tilt, 0deg)) scale(1); opacity: 1; }
+  0% { transform: translateY(-1.5rem) scale(0.6); opacity: 0; }
+  60% { transform: translateY(0.2rem) scale(1.05); opacity: 1; }
+  100% { transform: none; opacity: 1; }
 }
 
 .tile-drop {
-  transform: rotate(var(--tilt, 0deg));
+  rotate: var(--tilt, 0deg);
   animation: tile-drop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 @keyframes wiggle {
-  0%, 100% { transform: rotate(var(--tilt, 0deg)); }
-  25% { transform: rotate(calc(var(--tilt, 0deg) - 6deg)); }
-  75% { transform: rotate(calc(var(--tilt, 0deg) + 6deg)); }
+  0%, 100% { transform: none; }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
 }
 
 .tile-drop:hover {
