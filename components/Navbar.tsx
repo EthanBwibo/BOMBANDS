@@ -12,6 +12,8 @@ import { GAMES } from '@/lib/games'
 
 const PILL = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors'
 const PILL_IDLE = 'text-gray-700 dark:text-gray-300 hover:bg-gray-900/5 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white'
+/** Game links tint to their puzzle's colour on hover (the colour comes from --accent on the link). */
+const PILL_GAME = 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-[color-mix(in_oklab,var(--accent)_28%,transparent)] dark:hover:bg-[color-mix(in_oklab,var(--accent)_32%,transparent)]'
 const PILL_ACTIVE = 'bg-gray-900 text-white dark:bg-white dark:text-gray-900'
 const SIGN_UP = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-brand text-white btn-piece hover:brightness-110'
 
@@ -38,7 +40,8 @@ export default function Navbar() {
               key={game.href}
               href={game.href}
               aria-current={pathname === game.href ? 'page' : undefined}
-              className={`${PILL} ${pathname === game.href ? PILL_ACTIVE : PILL_IDLE}`}
+              style={{ '--accent': game.accent } as React.CSSProperties}
+              className={`${PILL} ${pathname === game.href ? PILL_ACTIVE : PILL_GAME}`}
             >
               <span aria-hidden="true" className="w-2 h-2 rounded-full" style={{ backgroundColor: game.accent }} />
               {game.name}
@@ -93,7 +96,8 @@ export default function Navbar() {
               href={game.href}
               onClick={() => setMenuOpen(false)}
               aria-current={pathname === game.href ? 'page' : undefined}
-              className={`${PILL} py-2 ${pathname === game.href ? PILL_ACTIVE : PILL_IDLE}`}
+              style={{ '--accent': game.accent } as React.CSSProperties}
+              className={`${PILL} py-2 ${pathname === game.href ? PILL_ACTIVE : PILL_GAME}`}
             >
               <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: game.accent }} />
               {game.name}

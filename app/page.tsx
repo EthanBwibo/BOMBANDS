@@ -117,7 +117,7 @@ export default function Home() {
           <Link
             key={game.href}
             href={game.href}
-            style={{ '--piece-edge': game.accent } as React.CSSProperties}
+            style={{ '--piece-edge': game.accent, '--accent': game.accent } as React.CSSProperties}
             className="group relative overflow-hidden border-2 border-gray-900/10 dark:border-white/10 bg-white dark:bg-gray-900 rounded-3xl p-6 text-center piece transition-[transform,box-shadow] duration-150 hover:-translate-y-1 hover:[--piece-depth:10px] active:translate-y-1 active:[--piece-depth:2px]"
           >
             <div
@@ -135,9 +135,12 @@ export default function Home() {
 
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gray-950/90 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity rounded-3xl"
+              className="pointer-events-none absolute inset-0 flex items-end justify-end p-2.5 bg-[color-mix(in_oklab,var(--accent)_22%,transparent)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity rounded-3xl"
             >
-              {HOVER_PREVIEWS[game.slug]}
+              {/* A small tilted peek card in the corner, so the tilting tile above stays in view. */}
+              <div className="origin-bottom-right scale-[0.55] rotate-6 rounded-xl bg-gray-950/85 px-2 py-1.5 shadow-lg translate-y-3 group-hover:translate-y-0 group-focus-visible:translate-y-0 transition-transform duration-200">
+                {HOVER_PREVIEWS[game.slug]}
+              </div>
             </div>
           </Link>
         ))}
