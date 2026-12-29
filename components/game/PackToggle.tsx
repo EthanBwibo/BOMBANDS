@@ -8,7 +8,7 @@ const PACK_IDS = Object.keys(PACK_LABELS) as PackId[]
 export default function PackToggle({ pack, onChange }: { pack: PackId; onChange: (pack: PackId) => void }) {
   const onClick = (e: React.MouseEvent<HTMLButtonElement>) => onChange(e.currentTarget.dataset.pack as PackId)
   return (
-    <div role="group" aria-label="Word pack" className="flex gap-1 rounded-lg border border-gray-300 dark:border-gray-700 p-1">
+    <div role="group" aria-label="Word pack" className="flex gap-1 rounded-full border-2 border-gray-900/10 dark:border-white/10 bg-white/60 dark:bg-gray-900/60 p-1">
       {PACK_IDS.map((id) => (
         <button
           key={id}

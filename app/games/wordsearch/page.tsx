@@ -156,9 +156,9 @@ function savedDaily(day: number, puzzle: Puzzle): DailySave {
 function WordSearchSkeleton() {
   return (
     <main className="flex justify-center p-2 sm:p-6">
-      <div className="w-full max-w-3xl flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-3 sm:p-8 shadow-lg">
+      <div className="w-full max-w-3xl flex flex-col items-center gap-4 sm:gap-6 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-3 sm:p-8 piece">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Word Search</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Word Search</h1>
           <StatsButton onClick={noop} />
         </div>
         <div className="flex gap-2 flex-wrap justify-center">
@@ -401,11 +401,11 @@ function WordSearch() {
 
   return (
     <main className="flex justify-center p-2 sm:p-6">
-      <div className="w-full max-w-3xl flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-3 sm:p-8 shadow-lg">
+      <div className="w-full max-w-3xl flex flex-col items-center gap-4 sm:gap-6 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-3 sm:p-8 piece">
         {confettiId !== null && <Confetti key={confettiId} />}
 
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Word Search</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Word Search</h1>
           <StatsButton onClick={() => showStats()} />
         </div>
 
@@ -414,7 +414,7 @@ function WordSearch() {
           {mode === 'practice' && status === 'won' && (
             <button
               onClick={() => startPuzzle(randomPuzzle(difficulty, pack, puzzle), mode, difficulty)}
-              className="px-4 py-2 rounded bg-blue-600 text-white transition active:scale-95 hover:brightness-110"
+              className="px-4 py-2 rounded-xl font-semibold bg-blue-600 text-white transition hover:brightness-110 btn-piece"
             >
               New puzzle
             </button>
@@ -424,7 +424,7 @@ function WordSearch() {
         {mode === 'practice' && <PackToggle pack={pack} onChange={choosePack} />}
 
         {mode === 'practice' && (
-          <div role="group" aria-label="Difficulty" className="flex gap-1 rounded-lg border border-gray-300 dark:border-gray-700 p-1">
+          <div role="group" aria-label="Difficulty" className="flex gap-1 rounded-full border-2 border-gray-900/10 dark:border-white/10 bg-white/60 dark:bg-gray-900/60 p-1">
             {(Object.keys(DIFFICULTIES) as Difficulty[]).map((d) => (
               <button
                 key={d}

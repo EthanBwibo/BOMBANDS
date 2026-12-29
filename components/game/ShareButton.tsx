@@ -31,7 +31,7 @@ export default function ShareButton({ getText, label = 'Share Results' }: { getT
   return (
     <button
       onClick={handleClick}
-      className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold transition active:scale-95 hover:brightness-110"
+      className="px-4 py-2 rounded-xl bg-brand text-white font-semibold transition hover:brightness-110 btn-piece"
     >
       {state === 'copied' ? 'Copied!' : state === 'failed' ? 'Copy failed' : label}
     </button>

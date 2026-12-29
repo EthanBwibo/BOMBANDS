@@ -114,16 +114,16 @@ const SKELETON_BUTTON = 'px-4 py-2 rounded text-white font-semibold'
 function ScrabbleSkeleton() {
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Scrabble</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Scrabble</h1>
           <StatsButton onClick={noop} />
         </div>
         <div className="flex items-center gap-4 text-sm text-gray-600 dark:text-gray-400">
           <p>Score: <span className="font-bold text-gray-900 dark:text-white">0</span></p>
           <p>🏆 Best: …</p>
           <p>🎒 … left</p>
-          <span className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs">New round</span>
+          <span className="px-3 py-1.5 rounded-xl font-semibold bg-blue-600 text-white text-xs btn-piece">New round</span>
         </div>
         <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))` }}>
           {Array.from({ length: BOARD_SIZE * BOARD_SIZE }, (_, i) => {
@@ -154,7 +154,7 @@ function ScrabbleSkeleton() {
           <span className={`${SKELETON_BUTTON} bg-teal-700`}>
             🔁 Swap <span className="font-normal opacity-90">(−{SWAP_COST})</span>
           </span>
-          <span className="px-4 py-2 rounded bg-gray-900 text-white dark:bg-white dark:text-black font-semibold">Share</span>
+          <span className="px-4 py-2 rounded-xl bg-brand text-white font-semibold btn-piece">Share</span>
         </div>
         <div className="flex gap-1.5 flex-wrap justify-center mt-2">
           {Array.from({ length: RACK_SIZE }, (_, i) => (
@@ -552,11 +552,11 @@ function Scrabble() {
 
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-2xl flex flex-col items-center gap-4 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         {confettiId !== null && <Confetti key={confettiId} durationMs={4000} />}
 
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Scrabble</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Scrabble</h1>
           <StatsButton onClick={() => { setFinishedScore(null); showStats() }} />
         </div>
 
@@ -566,7 +566,7 @@ function Scrabble() {
           <p title="Tiles left to draw">🎒 {bag.length} left</p>
           <button
             onClick={newRound}
-            className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs transition active:scale-95 hover:brightness-110"
+            className="px-3 py-1.5 rounded-xl font-semibold bg-blue-600 text-white text-xs transition hover:brightness-110 btn-piece"
           >
             New round
           </button>
@@ -646,14 +646,14 @@ function Scrabble() {
           <button
             onClick={submitWord}
             disabled={pendingTiles.length === 0 || isValidating}
-            className="px-4 py-2 rounded bg-green-600 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded-xl bg-green-600 text-white font-semibold transition hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed btn-piece"
           >
             Submit word
           </button>
           <button
             onClick={recallPendingTiles}
             disabled={pendingTiles.length === 0}
-            className="px-4 py-2 rounded bg-gray-500 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded-xl bg-gray-500 text-white font-semibold transition hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed btn-piece"
           >
             Recall all
           </button>
@@ -661,7 +661,7 @@ function Scrabble() {
             onClick={shuffleRack}
             disabled={pendingTiles.length > 0}
             title={pendingTiles.length > 0 ? 'Recall placed tiles first' : 'Shuffle rack'}
-            className="px-4 py-2 rounded bg-purple-600 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded-xl bg-purple-600 text-white font-semibold transition hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed btn-piece"
           >
             🔀 Shuffle
           </button>
@@ -675,7 +675,7 @@ function Scrabble() {
                   ? 'The bag is empty'
                   : `Swap tiles from your rack for new ones from the bag, for ${SWAP_COST} points`
             }
-            className="px-4 py-2 rounded bg-teal-700 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold transition hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed btn-piece"
           >
             🔁 Swap <span className="font-normal opacity-90">(−{SWAP_COST})</span>
           </button>
@@ -691,13 +691,13 @@ function Scrabble() {
             <button
               onClick={confirmSwap}
               disabled={swapPicks.size === 0 || swapPicks.size > bag.length}
-              className="px-3 py-1.5 rounded bg-teal-700 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded-xl bg-teal-700 text-white font-semibold transition hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed btn-piece"
             >
               {swapPicks.size > 0 ? `Swap ${swapPicks.size} for −${SWAP_COST} points` : 'Swap'}
             </button>
             <button
               onClick={() => setSwapPicks(null)}
-              className="px-3 py-1.5 rounded border border-gray-400 dark:border-gray-600 transition active:scale-95"
+              className="px-3 py-1.5 rounded-full border-2 font-semibold border-gray-400 dark:border-gray-600 transition active:scale-95"
             >
               Cancel
             </button>

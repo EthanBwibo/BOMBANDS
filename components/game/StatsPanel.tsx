@@ -28,9 +28,9 @@ export function StatTiles({ game, stats }: { game: GameSlug; stats: GameStats })
   return (
     <dl className="grid grid-cols-4 gap-2 text-center">
       {statTiles(game, stats).map((tile) => (
-        <div key={tile.label} className="flex flex-col-reverse">
+        <div key={tile.label} className="flex flex-col-reverse rounded-2xl bg-gray-100 dark:bg-gray-800 px-1 py-2">
           <dt className="text-[11px] leading-tight text-gray-500 dark:text-gray-400">{tile.label}</dt>
-          <dd className="text-2xl font-bold text-gray-900 dark:text-white">{tile.value}</dd>
+          <dd className="font-display text-2xl font-bold text-gray-900 dark:text-white">{tile.value}</dd>
         </div>
       ))}
     </dl>
@@ -46,7 +46,7 @@ function GuessDistribution({ counts, highlight }: { counts: number[]; highlight?
         <div key={i} className="flex items-center gap-2 text-xs">
           <span className="w-3 text-gray-600 dark:text-gray-400">{i + 1}</span>
           <div
-            className={`flex justify-end px-1.5 py-0.5 rounded-sm font-semibold text-white ${
+            className={`flex justify-end px-1.5 py-0.5 rounded-md font-semibold text-white ${
               highlight === i + 1 ? 'bg-green-600' : 'bg-gray-500 dark:bg-gray-600'
             }`}
             style={{ width: `${Math.max(8, (count / max) * 100)}%` }}

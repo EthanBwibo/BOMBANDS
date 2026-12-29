@@ -123,14 +123,14 @@ export default function HangmanPage() {
 function HangmanSkeleton() {
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-lg flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-lg flex flex-col items-center gap-4 sm:gap-6 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Hangman</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Hangman</h1>
           <StatsButton onClick={noop} />
         </div>
         <div className="flex gap-2 flex-wrap justify-center">
           <ModeToggle mode="daily" onChange={noop} />
-          <button className="px-4 py-2 rounded bg-amber-400 text-gray-900">💡 Hint</button>
+          <button className="px-4 py-2 rounded-xl font-semibold bg-amber-400 text-gray-900 btn-piece">💡 Hint</button>
         </div>
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
           <p>🔥 Streak: …</p>
@@ -304,7 +304,7 @@ function Hangman() {
 
   return (
     <main className="flex justify-center p-4 sm:p-6">
-      <div className="w-full max-w-lg flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
+      <div className="w-full max-w-lg flex flex-col items-center gap-4 sm:gap-6 border-2 border-gray-900/10 dark:border-white/10 rounded-3xl bg-white/90 dark:bg-gray-900/90 p-4 sm:p-8 piece">
         <input
           ref={hiddenInputRef}
           type="text"
@@ -323,7 +323,7 @@ function Hangman() {
         {burst && <Confetti key={burst.id} emojis={burst.emojis} />}
 
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Hangman</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Hangman</h1>
           <StatsButton onClick={() => showStats()} />
         </div>
 
@@ -332,7 +332,7 @@ function Hangman() {
           {mode === 'practice' && status !== 'playing' && (
             <button
               onClick={() => startRound(getRandomEntry(pack, target))}
-              className="px-4 py-2 rounded bg-blue-600 text-white transition active:scale-95 hover:brightness-110"
+              className="px-4 py-2 rounded-xl font-semibold bg-blue-600 text-white transition hover:brightness-110 btn-piece"
             >
               New word
             </button>
@@ -341,7 +341,7 @@ function Hangman() {
             <button
               onClick={giveHint}
               disabled={livesLeft <= 1}
-              className="px-4 py-2 rounded bg-amber-400 text-gray-900 transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded-xl font-semibold bg-amber-400 text-gray-900 transition hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed btn-piece"
             >
               💡 Hint
             </button>
