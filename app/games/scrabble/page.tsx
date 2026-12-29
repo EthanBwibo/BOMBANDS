@@ -32,16 +32,6 @@ const LETTER_POOL: string[] = (() => {
   return pool
 })()
 
-function drawTiles(count: number): string[] {
-  const available = [...LETTER_POOL]
-  const drawn: string[] = []
-  for (let i = 0; i < count; i++) {
-    const idx = Math.floor(Math.random() * available.length)
-    drawn.push(available[idx])
-    available.splice(idx, 1)
-  }
-  return drawn
-}
 
 function shuffleArray<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -50,6 +40,12 @@ function shuffleArray<T>(arr: T[]): T[] {
     ;[a[i], a[j]] = [a[j], a[i]]
   }
   return a
+}
+
+/** A new round: a shuffled bag of all the tiles, with the first rack dealt from it. */
+function dealRound(): { rack: string[]; bag: string[] } {
+  const bag = shuffleArray(LETTER_POOL)
+  return { rack: bag.slice(0, RACK_SIZE), bag: bag.slice(RACK_SIZE) }
 }
 
 type PlacedTile = { row: number; col: number; letter: string; rackIndex: number }
@@ -97,11 +93,16 @@ export default function ScrabblePage() {
 }
 
 function Scrabble() {
-  const [rack, setRack] = useState<string[]>(() => drawTiles(RACK_SIZE))
+  const [deal] = useState(dealRound)
+  const [rack, setRack] = useState<string[]>(deal.rack)
+  // Tiles still to draw. The bag is finite, so a round ends when it and the rack are empty.
+  const [bag, setBag] = useState<string[]>(deal.bag)
   const [board, setBoard] = useState<(PlacedTile | null)[][]>(() =>
     Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null))
   )
   const [selectedRackIndex, setSelectedRackIndex] = useState<number | null>(null)
+  // Rack tiles picked to swap back into the bag; null when not swapping.
+  const [swapPicks, setSwapPicks] = useState<Set<number> | null>(null)
   const [totalScore, setTotalScore] = useState(0)
   const [pendingTiles, setPendingTiles] = useState<PlacedTile[]>([])
   const [message, setMessage] = useState('')
@@ -139,6 +140,7 @@ function Scrabble() {
 
   /** Clicking a square places the selected rack tile, or else puts the keyboard cursor there. */
   function onSquareClick(row: number, col: number) {
+    if (swapPicks) return
     if (selectedRackIndex !== null) {
       placeTile(row, col)
       return
@@ -186,7 +188,7 @@ function Scrabble() {
   // Enter submits, Backspace takes back the last tile, Escape hides the cursor.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (statsOpen || e.ctrlKey || e.metaKey || e.altKey) return
+      if (statsOpen || swapPicks || e.ctrlKey || e.metaKey || e.altKey) return
       const target = e.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
       const key = e.key
@@ -243,6 +245,36 @@ function Scrabble() {
     })
     setPendingTiles([])
     setMessage('')
+  }
+
+  function startSwap() {
+    if (pendingTiles.length > 0 || bag.length === 0) return
+    setSelectedRackIndex(null)
+    setCursor(null)
+    setMessage('')
+    setSwapPicks(new Set())
+  }
+
+  function toggleSwapPick(i: number) {
+    setSwapPicks((prev) => {
+      if (!prev) return prev
+      const next = new Set(prev)
+      if (next.has(i)) next.delete(i)
+      else next.add(i)
+      return next
+    })
+  }
+
+  /** Puts the picked tiles back in the bag and draws the same number of new ones. */
+  function confirmSwap() {
+    if (!swapPicks || swapPicks.size === 0 || swapPicks.size > bag.length) return
+    const returned = rack.filter((_, i) => swapPicks.has(i))
+    const kept = rack.filter((_, i) => !swapPicks.has(i))
+    const drawn = bag.slice(0, returned.length)
+    setRack([...kept, ...drawn])
+    setBag(shuffleArray([...bag.slice(returned.length), ...returned]))
+    setSwapPicks(null)
+    setLastWord(null)
   }
 
   function shuffleRack() {
@@ -356,7 +388,18 @@ function Scrabble() {
       return
     }
 
+    const isPending = (r: number, c: number) => pendingTiles.some((t) => t.row === r && t.col === c)
+    const firstWord = board.every((row, r) => row.every((tile, c) => !tile || isPending(r, c)))
+    if (firstWord && !isPending(CENTER, CENTER)) {
+      setMessage('The first word must cover the ★ square')
+      return
+    }
+
     const perpWords = getPerpendicularWords(main.direction)
+    if (!firstWord && perpWords.length === 0 && main.cells.every(([r, c]) => isPending(r, c))) {
+      setMessage('New words must connect to tiles already on the board')
+      return
+    }
     const allWords = [main.cells, ...perpWords]
     const wordTexts = allWords.map((cells) => cells.map(([r, c]) => board[r][c]!.letter).join(''))
 
@@ -376,30 +419,42 @@ function Scrabble() {
     setLastWord({ words: wordTexts.map((w) => w.toUpperCase()), points: roundScore })
 
     const remaining = rack.filter((_, i) => !usedRackIndices.has(i))
-    const newTiles = drawTiles(pendingTiles.length)
-    setRack([...remaining, ...newTiles])
+    const newTiles = bag.slice(0, pendingTiles.length)
+    const nextRack = [...remaining, ...newTiles]
+    setRack(nextRack)
+    setBag(bag.slice(newTiles.length))
 
     setPendingTiles([])
     setMessage('')
     setBestScore(maybeUpdateBestScore(newTotal))
 
     setConfettiId(Date.now())
+    // Every tile has been played: the round is over.
+    if (nextRack.length === 0) endRound(newTotal)
+  }
+
+  /** Records the round's score and shows the result. */
+  function endRound(score: number) {
+    if (score <= 0) return
+    recordResult({ game: 'scrabble', mode: 'practice', won: true, score })
+    setFinishedScore(score)
+    showStats(1500)
   }
 
   function newRound() {
-    // Scrabble rounds have no natural end yet (#5), so a round counts when the player starts the next one.
-    if (totalScore > 0) {
-      recordResult({ game: 'scrabble', mode: 'practice', won: true, score: totalScore })
-      setFinishedScore(totalScore)
-      showStats()
-    }
+    // Starting over mid-round still counts the round played so far. A round
+    // that ended by using every tile was already recorded.
+    if (rack.length > 0) endRound(totalScore)
+    const next = dealRound()
     setBoard(Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)))
-    setRack(drawTiles(RACK_SIZE))
+    setRack(next.rack)
+    setBag(next.bag)
     setTotalScore(0)
     setPendingTiles([])
     setMessage('')
     setLastWord(null)
     setCursor(null)
+    setSwapPicks(null)
   }
 
   function shareText() {
@@ -420,6 +475,7 @@ function Scrabble() {
         <div className="flex items-center gap-4 text-sm text-gray-600 dark:text-gray-400">
           <p>Score: <span className="font-bold text-gray-900 dark:text-white">{totalScore}</span></p>
           <p>🏆 Best: {bestScore}</p>
+          <p title="Tiles left to draw">🎒 {bag.length} left</p>
           <button
             onClick={newRound}
             className="px-3 py-1.5 rounded bg-blue-500 text-white text-xs transition active:scale-95 hover:brightness-110"
@@ -513,20 +569,64 @@ function Scrabble() {
           >
             🔀 Shuffle
           </button>
+          <button
+            onClick={startSwap}
+            disabled={pendingTiles.length > 0 || bag.length === 0 || swapPicks !== null}
+            title={
+              pendingTiles.length > 0
+                ? 'Recall placed tiles first'
+                : bag.length === 0
+                  ? 'The bag is empty'
+                  : 'Swap tiles from your rack for new ones from the bag'
+            }
+            className="px-4 py-2 rounded bg-teal-600 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            🔁 Swap
+          </button>
           <ShareButton getText={shareText} label="Share" />
         </div>
+
+        {swapPicks && (
+          <div role="status" className="flex flex-wrap items-center justify-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <span>
+              Tap the tiles to swap ({swapPicks.size} picked
+              {swapPicks.size > bag.length ? `, only ${bag.length} in the bag` : ''})
+            </span>
+            <button
+              onClick={confirmSwap}
+              disabled={swapPicks.size === 0 || swapPicks.size > bag.length}
+              className="px-3 py-1.5 rounded bg-teal-600 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Swap {swapPicks.size || ''}
+            </button>
+            <button
+              onClick={() => setSwapPicks(null)}
+              className="px-3 py-1.5 rounded border border-gray-400 dark:border-gray-600 transition active:scale-95"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
 
         <div className="flex gap-1.5 flex-wrap justify-center mt-2">
           {rack.map((letter, i) => {
             const isUsed = usedRackIndices.has(i)
+            const isPicked = swapPicks?.has(i) ?? false
             return (
               <button
                 key={i}
-                onClick={() => !isUsed && setSelectedRackIndex(selectedRackIndex === i ? null : i)}
+                onClick={() => {
+                  if (isUsed) return
+                  if (swapPicks) toggleSwapPick(i)
+                  else setSelectedRackIndex(selectedRackIndex === i ? null : i)
+                }}
+                aria-pressed={swapPicks ? isPicked : undefined}
                 disabled={isUsed}
                 className={`relative w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-lg text-lg sm:text-xl font-bold uppercase border-2 shadow-md transition active:scale-90 ${
                   isUsed
                     ? 'bg-gray-200 dark:bg-gray-800 border-gray-300 dark:border-gray-700 text-gray-400 dark:text-gray-600 opacity-40 cursor-not-allowed'
+                    : isPicked
+                    ? 'bg-teal-500 border-teal-700 text-white -translate-y-1'
                     : selectedRackIndex === i
                     ? 'bg-blue-400 border-blue-600 text-white scale-110'
                     : 'bg-amber-100 dark:bg-amber-900/70 border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:brightness-105'
@@ -541,7 +641,7 @@ function Scrabble() {
           })}
         </div>
         <p className="text-xs text-gray-400 dark:text-gray-600">
-          Tap a tile, then a board square. Or click a square and type: Space turns across/down, Enter submits, Backspace takes back a tile. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
+          Tap a tile, then a board square. Or click a square and type: Space turns across/down, Enter submits, Backspace takes back a tile. Stuck? 🔁 Swap trades rack tiles for new ones. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
         </p>
         <ResultModal
           game="scrabble"
