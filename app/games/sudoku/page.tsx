@@ -367,17 +367,18 @@ function Sudoku() {
 
   const selectedValue = selected ? board[selected[0]][selected[1]] : null
 
+  // Only correct entries count, so a wrong guess never greys out a number that is still needed.
   const numberCounts = useMemo(() => {
     const counts: Record<number, number> = {}
     for (let n = 1; n <= 9; n++) counts[n] = 0
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         const v = board[r][c]
-        if (v) counts[v]++
+        if (v && v === solution[r][c]) counts[v]++
       }
     }
     return counts
-  }, [board])
+  }, [board, solution])
 
   return (
     <main className="flex justify-center p-4 sm:p-6">
