@@ -17,8 +17,13 @@ export const DIFFICULTIES: Record<Difficulty, { label: string; size: number; wor
   hard: { label: 'Hard', size: 15, words: 14, directions: [...FORWARD, ...DIAGONAL, ...BACKWARD] },
 }
 
-/** The daily puzzle is the same for everyone: Medium, with the theme and layout seeded by the date. */
-export const DAILY_DIFFICULTY: Difficulty = 'medium'
+/** Daily difficulty by weekday, Sunday first: the week gets harder, peaking at the weekend. */
+const WEEKLY_DIFFICULTY: Difficulty[] = ['hard', 'easy', 'easy', 'medium', 'medium', 'medium', 'hard']
+
+/** Day 0 (1970-01-01) was a Thursday. */
+export function dailyDifficulty(day: number): Difficulty {
+  return WEEKLY_DIFFICULTY[(((day + 4) % 7) + 7) % 7]
+}
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
@@ -103,5 +108,5 @@ export function generatePuzzle(seed: number, difficulty: Difficulty, theme?: The
 /** Today's daily puzzle (themes rotate by day; the layout is seeded by the day). */
 export function dailyPuzzle(day: number): Puzzle {
   const theme = THEMES[((day % THEMES.length) + THEMES.length) % THEMES.length]
-  return generatePuzzle(day, DAILY_DIFFICULTY, theme)
+  return generatePuzzle(day, dailyDifficulty(day), theme)
 }
