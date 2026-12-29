@@ -8,15 +8,8 @@ import ThemeToggle from './ThemeToggle'
 import { basePath } from '@/lib/basePath'
 import { useAuth } from './AuthProvider'
 import { supabase } from '@/lib/supabaseClient'
+import { GAMES } from '@/lib/games'
 
-const games = [
-  { name: 'Crossword', href: '/games/crossword' },
-  { name: 'Word Search', href: '/games/wordsearch' },
-  { name: 'Sudoku', href: '/games/sudoku' },
-  { name: 'Wordle', href: '/games/wordle' },
-  { name: 'Scrabble', href: '/games/scrabble' },
-  { name: 'Hangman', href: '/games/hangman' },
-]
 
 export default function Navbar() {
   const pathname = usePathname()
@@ -36,7 +29,7 @@ export default function Navbar() {
 
         {/* Desktop nav */}
         <div className="hidden md:flex gap-4">
-          {games.map((game) => (
+          {GAMES.map((game) => (
             <Link
               key={game.href}
               href={game.href}
@@ -82,7 +75,7 @@ export default function Navbar() {
       {/* Mobile dropdown */}
       {menuOpen && (
         <div className="md:hidden flex flex-col px-4 pb-4 gap-3 border-t border-gray-200 dark:border-gray-800 pt-3">
-          {games.map((game) => (
+          {GAMES.map((game) => (
             <Link
               key={game.href}
               href={game.href}
