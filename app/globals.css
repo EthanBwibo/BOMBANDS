@@ -2,16 +2,21 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Board-game palette: warm paper in light mode, a dark walnut table in dark mode. */
 :root {
-  --background: #ffffff;
-  --foreground: #0a0a0a;
-  --border-color: #e5e7eb;
+  --background: #fbf6ec;
+  --foreground: #231d19;
+  --border-color: #e7e1d8;
+  --grid-line: rgb(120 84 52 / 0.07);
+  --piece-edge: rgb(84 56 32 / 0.16);
 }
 
 .dark {
-  --background: #0a0a0a;
-  --foreground: #ededed;
-  --border-color: #374151;
+  --background: #15110e;
+  --foreground: #f3ede6;
+  --border-color: #3d352f;
+  --grid-line: rgb(255 240 220 / 0.035);
+  --piece-edge: rgb(0 0 0 / 0.5);
 }
 
 @theme inline {
@@ -19,12 +24,88 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fredoka), var(--font-geist-sans), ui-rounded, system-ui, sans-serif;
+}
+
+/* Warm greys replace Tailwind's cool ones everywhere. Each step keeps the contrast of the grey it replaces. */
+@theme {
+  --color-gray-50: #faf7f2;
+  --color-gray-100: #f3eee6;
+  --color-gray-200: #e7e1d8;
+  --color-gray-300: #d6cfc5;
+  --color-gray-400: #a69d93;
+  --color-gray-500: #6b625b;
+  --color-gray-600: #554c45;
+  --color-gray-700: #433b35;
+  --color-gray-800: #2e2722;
+  --color-gray-900: #211b17;
+  --color-gray-950: #120e0b;
+  /* The logo red, darkened just enough to carry white text. */
+  --color-brand: #d42a22;
+  --color-brand-light: #ed352c;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60rem 30rem at 0% -10%, rgb(237 53 44 / 0.07), transparent 70%),
+    radial-gradient(50rem 28rem at 100% 0%, rgb(250 204 21 / 0.09), transparent 70%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: auto, auto, 28px 28px, 28px 28px;
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+  }
+}
+
+/* A chunky board-game piece: a solid edge under the card instead of a blur. */
+@utility piece {
+  box-shadow: 0 var(--piece-depth, 6px) 0 0 var(--piece-edge);
+}
+
+/* A button that sits on a solid edge and presses down when clicked. */
+@utility btn-piece {
+  box-shadow: 0 var(--piece-depth, 4px) 0 0 rgb(0 0 0 / 0.22);
+  transition-property: transform, box-shadow, filter, background-color;
+  transition-duration: 120ms;
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    --piece-depth: 5px;
+  }
+  &:active:not(:disabled) {
+    transform: translateY(3px);
+    --piece-depth: 1px;
+  }
+}
+
+@keyframes tile-drop {
+  0% { transform: translateY(-1.5rem) rotate(var(--tilt, 0deg)) scale(0.6); opacity: 0; }
+  60% { transform: translateY(0.2rem) rotate(var(--tilt, 0deg)) scale(1.05); opacity: 1; }
+  100% { transform: translateY(0) rotate(var(--tilt, 0deg)) scale(1); opacity: 1; }
+}
+
+.tile-drop {
+  transform: rotate(var(--tilt, 0deg));
+  animation: tile-drop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(var(--tilt, 0deg)); }
+  25% { transform: rotate(calc(var(--tilt, 0deg) - 6deg)); }
+  75% { transform: rotate(calc(var(--tilt, 0deg) + 6deg)); }
+}
+
+.tile-drop:hover {
+  animation: wiggle 0.4s ease-in-out;
 }
 
 @keyframes shake {
@@ -92,4 +173,9 @@ body {
   .confetti-piece {
     display: none;
   }
+}
+
+/* The result dialog pops in like a tile being placed. */
+.result-dialog[open] {
+  animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
