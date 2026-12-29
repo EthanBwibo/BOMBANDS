@@ -10,6 +10,7 @@ import { formatTime } from '@/lib/game/format'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
+import { isStringArray, loadDailyProgress, saveDailyProgress } from '@/lib/game/dailyProgress'
 
 type Puzzle = {
   theme: string
@@ -130,6 +131,19 @@ function maybeUpdateBestTime(theme: string, seconds: number): number {
   return best
 }
 
+type DailySave = { words: string[]; cells: string[]; elapsed: number }
+
+const isDailySave = (v: unknown): v is DailySave =>
+  typeof v === 'object' && v !== null &&
+  isStringArray((v as DailySave).words) && isStringArray((v as DailySave).cells) &&
+  typeof (v as DailySave).elapsed === 'number'
+
+/** Today's daily progress, so a refresh resumes the game. */
+function savedDaily(day: number, puzzle: Puzzle): DailySave {
+  const saved = loadDailyProgress('wordsearch', day, isDailySave)
+  return saved && saved.words.every((w) => puzzle.words.includes(w)) ? saved : { words: [], cells: [], elapsed: 0 }
+}
+
 export default function WordSearchPage() {
   return (
     <ClientOnly>
@@ -145,34 +159,46 @@ function WordSearch() {
   const [start, setStart] = useState<Cell | null>(null)
   const [dragEnd, setDragEnd] = useState<Cell | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [foundWords, setFoundWords] = useState<Set<string>>(new Set())
-  const [foundCells, setFoundCells] = useState<Set<string>>(new Set())
+  const [initial] = useState(() => savedDaily(day, puzzle))
+  const [foundWords, setFoundWords] = useState<Set<string>>(() => new Set(initial.words))
+  const [foundCells, setFoundCells] = useState<Set<string>>(() => new Set(initial.cells))
   const [shakeCell, setShakeCell] = useState<Cell | null>(null)
-  const [status, setStatus] = useState<'playing' | 'won'>('playing')
+  const [status, setStatus] = useState<'playing' | 'won'>(() =>
+    initial.words.length === puzzle.words.length ? 'won' : 'playing'
+  )
+  // Keyboard position on the grid (arrow keys move it; Enter/Space select).
+  const [cursor, setCursor] = useState<Cell>([0, 0])
   const stats = useGameStats('wordsearch')
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [confettiId, setConfettiId] = useState<number | null>(null)
-  const [elapsed, setElapsed] = useState(0)
+  const [elapsed, setElapsed] = useState(initial.elapsed)
   const [bestTime, setBestTime] = useState<number | null>(() => getBestTime(puzzle.theme))
   const gridRef = useRef<HTMLDivElement>(null)
 
-  function startPuzzle(next: Puzzle) {
+  function startPuzzle(next: Puzzle, progress: DailySave = { words: [], cells: [], elapsed: 0 }) {
     closeStats()
     setPuzzle(next)
     setBestTime(getBestTime(next.theme))
     setStart(null)
     setDragEnd(null)
-    setFoundWords(new Set())
-    setFoundCells(new Set())
-    setStatus('playing')
-    setElapsed(0)
+    setFoundWords(new Set(progress.words))
+    setFoundCells(new Set(progress.cells))
+    setStatus(progress.words.length === next.words.length ? 'won' : 'playing')
+    setElapsed(progress.elapsed)
+    setCursor([0, 0])
   }
 
   function switchMode(next: GameMode) {
     if (next === mode) return
     setMode(next)
-    startPuzzle(next === 'daily' ? getDailyPuzzle(day) : getRandomPuzzle())
+    // Daily comes back exactly as it was left.
+    if (next === 'daily') startPuzzle(getDailyPuzzle(day), savedDaily(day, getDailyPuzzle(day)))
+    else startPuzzle(getRandomPuzzle())
   }
+
+  useEffect(() => {
+    if (mode === 'daily') saveDailyProgress('wordsearch', day, { words: [...foundWords], cells: [...foundCells], elapsed })
+  }, [mode, day, foundWords, foundCells, elapsed])
 
   // Timer
   useEffect(() => {
@@ -261,7 +287,9 @@ function WordSearch() {
 
     function onUp() {
       setDragging(false)
-      if (start && dragEnd) {
+      // Lifting on the first letter keeps it selected, so the player can tap
+      // the last letter next instead of dragging.
+      if (start && dragEnd && (start[0] !== dragEnd[0] || start[1] !== dragEnd[1])) {
         evaluateSelection(start, dragEnd)
       }
     }
@@ -273,6 +301,38 @@ function WordSearch() {
       window.removeEventListener('pointerup', onUp)
     }
   }, [dragging, start, dragEnd, cellFromPoint, evaluateSelection])
+
+  /** Arrow keys move around the grid; Enter or Space picks the first, then the last letter; Escape cancels. */
+  function handleGridKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (status !== 'playing') return
+    const rows = puzzle.grid.length, cols = puzzle.grid[0].length
+    const moves: Record<string, Cell> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
+    const move = moves[e.key]
+    if (move) {
+      e.preventDefault()
+      const next: Cell = [
+        Math.min(rows - 1, Math.max(0, cursor[0] + move[0])),
+        Math.min(cols - 1, Math.max(0, cursor[1] + move[1])),
+      ]
+      setCursor(next)
+      if (start && getLine(start, next)) setDragEnd(next)
+      document.querySelector<HTMLButtonElement>(`button[data-row="${next[0]}"][data-col="${next[1]}"]`)?.focus()
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      if (!start) {
+        setStart(cursor)
+        setDragEnd(cursor)
+      } else {
+        evaluateSelection(start, cursor)
+      }
+    } else if (e.key === 'Escape' && start) {
+      setStart(null)
+      setDragEnd(null)
+    }
+  }
+
+  const onCellFocus = (e: React.FocusEvent<HTMLButtonElement>) =>
+    setCursor([Number(e.currentTarget.dataset.row), Number(e.currentTarget.dataset.col)])
 
   function shareText() {
     const label = mode === 'daily' ? 'Daily' : 'Practice'
@@ -316,6 +376,9 @@ function WordSearch() {
         <div
           ref={gridRef}
           className="grid gap-1 select-none touch-none"
+          role="group"
+          aria-label="Word search grid. Arrow keys move; Enter or Space selects the first and last letter of a word."
+          onKeyDown={handleGridKeyDown}
           style={{ gridTemplateColumns: `repeat(${puzzle.grid[0].length}, minmax(0, 1fr))` }}
         >
           {puzzle.grid.flatMap((row, r) =>
@@ -331,6 +394,8 @@ function WordSearch() {
                   data-row={r}
                   data-col={c}
                   onPointerDown={() => handlePointerDown([r, c])}
+                  onFocus={onCellFocus}
+                  tabIndex={cursor[0] === r && cursor[1] === c ? 0 : -1}
                   disabled={status !== 'playing'}
                   className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded text-xs sm:text-sm font-bold uppercase border transition ${
                     isShaking ? 'shake' : ''
@@ -350,7 +415,7 @@ function WordSearch() {
         </div>
 
         <p className="text-xs text-gray-400 dark:text-gray-600">
-          Tap a letter, then drag or tap the last letter of a word
+          Tap a letter, then drag or tap the last letter of a word. Keyboard: arrows, then Enter on the first and last letter.
         </p>
 
         <div className="flex flex-wrap gap-2 justify-center">
