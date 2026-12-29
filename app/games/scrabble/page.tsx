@@ -65,6 +65,9 @@ const BONUS: Record<string, BonusType> = {}
   ([r, c]) => (BONUS[`${r}-${c}`] = 'DL')
 )
 
+/** Points lost for each swap, however many tiles are traded. */
+const SWAP_COST = 10
+
 const BONUS_NAMES: Record<BonusType, string> = {
   TW: 'triple word', DW: 'double word', TL: 'triple letter', DL: 'double letter',
 }
@@ -281,6 +284,14 @@ function Scrabble() {
     setBag(shuffleArray([...bag.slice(returned.length), ...returned]))
     setSwapPicks(null)
     setLastWord(null)
+    // A swap always costs points, even if that takes the score below zero.
+    const newTotal = totalScore - SWAP_COST
+    setTotalScore(newTotal)
+    announce(
+      `Swapped ${returned.length} ${returned.length === 1 ? 'tile' : 'tiles'} for ${SWAP_COST} points. Score ${newTotal}. New rack: ${[...kept, ...drawn]
+        .map((t) => t.toUpperCase())
+        .join(' ')}.`
+    )
   }
 
   function shuffleRack() {
@@ -592,11 +603,11 @@ function Scrabble() {
                 ? 'Recall placed tiles first'
                 : bag.length === 0
                   ? 'The bag is empty'
-                  : 'Swap tiles from your rack for new ones from the bag'
+                  : `Swap tiles from your rack for new ones from the bag, for ${SWAP_COST} points`
             }
             className="px-4 py-2 rounded bg-teal-700 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            🔁 Swap
+            🔁 Swap <span className="font-normal opacity-90">(−{SWAP_COST})</span>
           </button>
           <ShareButton getText={shareText} label="Share" />
         </div>
@@ -612,7 +623,7 @@ function Scrabble() {
               disabled={swapPicks.size === 0 || swapPicks.size > bag.length}
               className="px-3 py-1.5 rounded bg-teal-700 text-white font-semibold transition active:scale-95 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Swap {swapPicks.size || ''}
+              {swapPicks.size > 0 ? `Swap ${swapPicks.size} for −${SWAP_COST} points` : 'Swap'}
             </button>
             <button
               onClick={() => setSwapPicks(null)}
@@ -656,7 +667,7 @@ function Scrabble() {
           })}
         </div>
         <p className="text-xs text-gray-600 dark:text-gray-400">
-          Tap a tile, then a board square. Or click a square and type: Space turns across/down, Enter submits, Backspace takes back a tile. Stuck? 🔁 Swap trades rack tiles for new ones. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
+          Tap a tile, then a board square. Or click a square and type: Space turns across/down, Enter submits, Backspace takes back a tile. Stuck? 🔁 Swap trades rack tiles for new ones, for {SWAP_COST} points. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
         </p>
         <LiveRegion message={spoken} />
         <ResultModal
