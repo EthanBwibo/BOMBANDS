@@ -10,6 +10,7 @@ import { formatTime } from '@/lib/game/format'
 import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
+import { loadDailyProgress, saveDailyProgress } from '@/lib/game/dailyProgress'
 
 type WordEntry = { word: string; clue: string }
 type Placement = WordEntry & { row: number; col: number; dir: 'across' | 'down' }
@@ -224,6 +225,26 @@ function isComplete({ solution, bounds }: Puzzle, grid: Grid): boolean {
   return true
 }
 
+type DailySave = { grid: Grid; hints: number; elapsed: number }
+
+const isDailySave = (v: unknown): v is DailySave => {
+  const s = v as DailySave
+  return (
+    typeof v === 'object' && v !== null &&
+    typeof s.hints === 'number' && typeof s.elapsed === 'number' &&
+    Array.isArray(s.grid) &&
+    s.grid.every((row) => Array.isArray(row) && row.every((cell) => cell === null || typeof cell === 'string'))
+  )
+}
+
+/** Today's daily progress if it fits `puzzle`, so a refresh resumes the game. */
+function savedDaily(day: number, puzzle: Puzzle): DailySave {
+  const saved = loadDailyProgress('crossword', day, isDailySave)
+  const blank = emptyUserGrid(puzzle)
+  const fits = saved && saved.grid.length === blank.length && saved.grid.every((row, r) => row.length === blank[r].length)
+  return fits ? saved : { grid: blank, hints: 0, elapsed: 0 }
+}
+
 function dailyCategory(day: number): string {
   return CATEGORY_KEYS[day % CATEGORY_KEYS.length]
 }
@@ -243,14 +264,15 @@ function Crossword() {
   const [mode, setMode] = useState<GameMode>('daily')
   const [category, setCategory] = useState<string>(CATEGORY_KEYS[0])
   const [puzzle, setPuzzle] = useState<Puzzle>(() => buildPuzzle(day, dailyCategory(day)))
-  const [userGrid, setUserGrid] = useState<Grid>(() => emptyUserGrid(puzzle))
-  const [status, setStatus] = useState<'playing' | 'won'>('playing')
-  const [hintsUsed, setHintsUsed] = useState(0)
+  const [initial] = useState(() => savedDaily(day, puzzle))
+  const [userGrid, setUserGrid] = useState<Grid>(initial.grid)
+  const [status, setStatus] = useState<'playing' | 'won'>(() => (isComplete(puzzle, initial.grid) ? 'won' : 'playing'))
+  const [hintsUsed, setHintsUsed] = useState(initial.hints)
   const [checkResult, setCheckResult] = useState<Set<string> | null>(null)
   const stats = useGameStats('crossword')
   const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [confettiId, setConfettiId] = useState<number | null>(null)
-  const [elapsed, setElapsed] = useState(0)
+  const [elapsed, setElapsed] = useState(initial.elapsed)
   const [isPaused, setIsPaused] = useState(false)
   const [selected, setSelected] = useState<[number, number] | null>(null)
   const [direction, setDirection] = useState<Direction>('across')
@@ -262,12 +284,14 @@ function Crossword() {
   function startPuzzle(useDaily: boolean, cat: string) {
     closeStats()
     const next = buildPuzzle(useDaily ? day : Math.floor(Math.random() * 1e9), cat)
+    // Daily comes back exactly as it was left.
+    const progress = useDaily ? savedDaily(day, next) : { grid: emptyUserGrid(next), hints: 0, elapsed: 0 }
     setPuzzle(next)
-    setUserGrid(emptyUserGrid(next))
-    setStatus('playing')
-    setHintsUsed(0)
+    setUserGrid(progress.grid)
+    setStatus(isComplete(next, progress.grid) ? 'won' : 'playing')
+    setHintsUsed(progress.hints)
     setCheckResult(null)
-    setElapsed(0)
+    setElapsed(progress.elapsed)
     setIsPaused(false)
     setSelected(null)
     setDirection('across')
@@ -306,6 +330,10 @@ function Crossword() {
       showStats(2000)
     }
   }
+
+  useEffect(() => {
+    if (mode === 'daily') saveDailyProgress('crossword', day, { grid: userGrid, hints: hintsUsed, elapsed })
+  }, [mode, day, userGrid, hintsUsed, elapsed])
 
   useEffect(() => {
     if (status !== 'playing' || isPaused) return
@@ -384,7 +412,37 @@ function Crossword() {
     }
   }
 
+  /** Tab / Shift+Tab: jump to the next or previous clue (across clues, then down). */
+  function jumpToClue(r: number, c: number, back: boolean) {
+    const ordered = [...placements].sort((a, b) =>
+      a.dir !== b.dir
+        ? (a.dir === 'across' ? -1 : 1)
+        : (numbers[a.row - bounds.minR]?.[a.col - bounds.minC] ?? 0) - (numbers[b.row - bounds.minR]?.[b.col - bounds.minC] ?? 0)
+    )
+    if (ordered.length === 0) return
+    const absR = r + bounds.minR, absC = c + bounds.minC
+    const contains = (p: Placement) =>
+      p.dir === 'across'
+        ? p.row === absR && absC >= p.col && absC < p.col + p.word.length
+        : p.col === absC && absR >= p.row && absR < p.row + p.word.length
+    const current = ordered.findIndex((p) => p.dir === direction && contains(p))
+    const i = current === -1 ? (back ? ordered.length - 1 : 0) : (current + (back ? -1 : 1) + ordered.length) % ordered.length
+    const target = ordered[i]
+    // Land on the clue's first empty square, or its first square if it is full.
+    const cells = Array.from({ length: target.word.length }, (_, k): [number, number] =>
+      target.dir === 'across' ? [target.row - bounds.minR, target.col - bounds.minC + k] : [target.row - bounds.minR + k, target.col - bounds.minC]
+    )
+    const [tr, tc] = cells.find(([cr, cc]) => !userGrid[cr]?.[cc]) ?? cells[0]
+    setDirection(target.dir)
+    focusCell(tr, tc)
+  }
+
   function handleKeyDown(r: number, c: number, e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      jumpToClue(r, c, e.shiftKey)
+      return
+    }
     if (e.key === 'Backspace' && !userGrid[r]?.[c]) {
       const prevCell = findNextCell(r, c, direction, true)
       if (prevCell) focusCell(prevCell[0], prevCell[1])
