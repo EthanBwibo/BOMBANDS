@@ -52,8 +52,8 @@ export default function ProfilePage() {
             className="flex flex-col gap-4 rounded-3xl border-2 border-gray-900/10 dark:border-white/10 bg-white dark:bg-gray-900 p-5 piece"
           >
             <div className="flex items-center gap-3">
-              <div className={`relative w-10 h-10 rounded-xl overflow-hidden shrink-0 -rotate-3 ${game.tileColor}`}>
-                <Image src={`${basePath}${game.tileImage}`} alt="" fill className="object-contain p-0.5" />
+              <div className="relative w-10 h-10 shrink-0 -rotate-3 drop-shadow-sm">
+                <Image src={`${basePath}${game.tileImage}`} alt="" fill sizes="40px" className="object-contain" />
               </div>
               <h2 id={`stats-${game.slug}`} className="font-semibold text-xl flex-1">
                 {game.name}
