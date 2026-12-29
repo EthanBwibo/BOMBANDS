@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase, AUTH_UNAVAILABLE_MESSAGE } from '@/lib/supabaseClient'
 import { authErrorMessage } from '@/lib/authErrors'
+import ResendConfirmation from '@/components/ResendConfirmation'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState(false)
 
   function validate(): string | null {
     if (!email.trim()) return 'Email is required'
@@ -33,11 +35,13 @@ export default function LoginPage() {
 
     setLoading(true)
     setError('')
+    setUnconfirmed(false)
     const { error: loginError } = await supabase.auth.signInWithPassword({ email, password })
     setLoading(false)
 
     if (loginError) {
       setError(authErrorMessage(loginError))
+      setUnconfirmed(loginError.code === 'email_not_confirmed')
       return
     }
 
@@ -70,6 +74,7 @@ export default function LoginPage() {
           </Link>
 
           {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
+          {unconfirmed && <ResendConfirmation email={email} />}
 
           <button
             type="submit"

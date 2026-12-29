@@ -6,7 +6,7 @@ export function authErrorMessage(error: AuthError): string {
     case 'invalid_credentials':
       return 'Incorrect email or password.'
     case 'email_not_confirmed':
-      return 'Please confirm your email first: open the link we sent when you signed up.'
+      return 'Your email isn\'t confirmed yet. Open the link we sent when you signed up, then log in.'
     case 'over_email_send_rate_limit':
     case 'over_request_rate_limit':
       return 'Too many attempts. Please wait a few minutes and try again.'
