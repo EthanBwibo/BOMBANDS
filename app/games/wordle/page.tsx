@@ -432,12 +432,12 @@ function Wordle() {
                           ? `${key.toUpperCase()}, ${SPOKEN[keyStatuses[key]]}`
                           : key.toUpperCase()
                   }
-                  className={`px-1.5 sm:px-2 py-2.5 sm:py-3 rounded text-[10px] sm:text-xs font-semibold uppercase border border-gray-400 dark:border-gray-600 transition active:scale-90 hover:brightness-125 ${
+                  className={`min-w-0 py-3 rounded text-xs sm:text-sm font-semibold uppercase border border-gray-400 dark:border-gray-600 transition active:scale-90 hover:brightness-125 ${
                     key === 'enter' || key === 'backspace'
-                      ? 'px-2.5 sm:px-3 bg-gray-300 text-gray-900 dark:bg-gray-700 dark:text-white'
-                      : keyStatuses[key]
-                      ? statusColor[keyStatuses[key]]
-                      : 'bg-gray-200 text-gray-900 dark:bg-gray-800 dark:text-white'
+                      ? 'flex-[1.5] max-w-[4.25rem] text-[10px] sm:text-xs bg-gray-300 text-gray-900 dark:bg-gray-700 dark:text-white'
+                      : `flex-1 max-w-[2.75rem] ${
+                          keyStatuses[key] ? statusColor[keyStatuses[key]] : 'bg-gray-200 text-gray-900 dark:bg-gray-800 dark:text-white'
+                        }`
                   }`}
                 >
                   {key === 'backspace' ? '⌫' : key}

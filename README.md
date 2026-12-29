@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/banner.png" alt="BOMBANDS: six puzzles, one destination" width="720">
+  <img src="public/banner.webp" alt="BOMBANDS: six puzzles, one destination" width="720">
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@ BOMBANDS started as our GitHub Workflow mini-project and grew into a full puzzle
 Crossword, Word Search, Sudoku, Wordle, Scrabble and Hangman.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home page in dark mode, showing played-today badges and streaks on the game tiles" width="448">
+  <img src="docs/screenshots/home.png" alt="Home page in dark mode, showing played-today badges and streaks on the game tiles" width="640">
 </p>
 
 ## Features
