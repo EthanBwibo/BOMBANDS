@@ -18,7 +18,7 @@ export const GAMES: GameInfo[] = [
   { slug: 'sudoku', name: 'Sudoku', href: '/games/sudoku', accent: '#c084fc', tileImage: '/tiles/sudoku.webp' },
   { slug: 'wordle', name: 'Wordle', href: '/games/wordle', accent: '#22c55e', tileImage: '/tiles/wordle.webp' },
   { slug: 'scrabble', name: 'Scrabble', href: '/games/scrabble', accent: '#ef4444', tileImage: '/tiles/scrabble.webp' },
-  { slug: 'hangman', name: 'Hangman', href: '/games/hangman', accent: '#38bdf8', tileImage: '/tiles/hangman.webp' },
+  { slug: 'hangman', name: 'Hangman', href: '/games/hangman', accent: '#8b5cf6', tileImage: '/tiles/hangman.webp' },
 ]
 
 /** Games with a Daily mode: their streaks count daily puzzles won on consecutive days. */
