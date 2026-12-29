@@ -40,6 +40,10 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-key
 
 The Supabase variables are optional: without them every game still works and only accounts are switched off.
 
+To save player stats to accounts, run `supabase/migrations/001_game_results.sql` once in the
+Supabase dashboard (**SQL Editor → New query → paste → Run**). Without it, stats are still kept
+on each device.
+
 ```bash
 npm run dev
 ```

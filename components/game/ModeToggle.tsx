@@ -1,6 +1,8 @@
 'use client'
 
-export type GameMode = 'daily' | 'practice'
+import type { GameMode } from '@/lib/games'
+
+export type { GameMode }
 
 const MODES: { value: GameMode; label: string }[] = [
   { value: 'daily', label: 'Daily' },

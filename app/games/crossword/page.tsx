@@ -7,7 +7,8 @@ import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
 import { formatTime } from '@/lib/game/format'
-import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
+import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
+import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
 
 type WordEntry = { word: string; clue: string }
@@ -246,7 +247,8 @@ function Crossword() {
   const [status, setStatus] = useState<'playing' | 'won'>('playing')
   const [hintsUsed, setHintsUsed] = useState(0)
   const [checkResult, setCheckResult] = useState<Set<string> | null>(null)
-  const [streak, setStreak] = useState<StreakData>(() => getStreak('crossword'))
+  const stats = useGameStats('crossword')
+  const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [confettiId, setConfettiId] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
@@ -258,6 +260,7 @@ function Crossword() {
   const effectiveCategory = mode === 'daily' ? dailyCategory(day) : category
 
   function startPuzzle(useDaily: boolean, cat: string) {
+    closeStats()
     const next = buildPuzzle(useDaily ? day : Math.floor(Math.random() * 1e9), cat)
     setPuzzle(next)
     setUserGrid(emptyUserGrid(next))
@@ -292,8 +295,15 @@ function Crossword() {
     setUserGrid(next)
     if (status === 'playing' && isComplete(puzzle, next)) {
       setStatus('won')
-      if (mode === 'daily') setStreak(recordDailyResult('crossword', true))
+      recordResult({
+        game: 'crossword',
+        mode,
+        won: true,
+        durationSeconds: elapsed,
+        details: { category: effectiveCategory, hints: hintsUsed },
+      })
       setConfettiId(Date.now())
+      showStats(2000)
     }
   }
 
@@ -467,7 +477,10 @@ function Crossword() {
       <div className="w-full max-w-3xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
         {confettiId !== null && <Confetti key={confettiId} />}
 
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white">Crossword</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Crossword</h1>
+          <StatsButton onClick={() => showStats()} />
+        </div>
 
         <div className="flex gap-2 flex-wrap justify-center">
           <ModeToggle mode={mode} onChange={switchMode} />
@@ -525,7 +538,7 @@ function Crossword() {
         )}
 
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
-          {mode === 'daily' && <p>🔥 Streak: {streak.count}</p>}
+          {mode === 'daily' && <p>🔥 Streak: {stats.currentStreak}</p>}
           <p>Category: {effectiveCategory}</p>
           <p>⏱ {isPaused ? 'Paused' : formatTime(elapsed)}</p>
         </div>
@@ -625,6 +638,20 @@ function Crossword() {
         {status === 'won' && (
           <ShareButton getText={shareText} />
         )}
+        <ResultModal
+          game="crossword"
+          open={statsOpen}
+          onClose={closeStats}
+          outcome={status === 'won' ? { tone: 'win', title: 'Solved! 🎉', message: `${effectiveCategory} in ${formatTime(elapsed)}.` } : null}
+          shareText={status === 'won' ? shareText : undefined}
+          playAgain={
+            status !== 'won'
+              ? null
+              : mode === 'practice'
+                ? { label: 'New puzzle', onClick: () => startPuzzle(false, category) }
+                : { label: 'Play practice', onClick: () => switchMode('practice') }
+          }
+        />
       </div>
     </main>
   )

@@ -1,3 +1,5 @@
+export type GameMode = 'daily' | 'practice'
+
 export type GameSlug = 'crossword' | 'wordsearch' | 'sudoku' | 'wordle' | 'scrabble' | 'hangman'
 
 export type GameInfo = {
@@ -17,3 +19,10 @@ export const GAMES: GameInfo[] = [
   { slug: 'scrabble', name: 'Scrabble', href: '/games/scrabble', tileColor: 'bg-red-500', tileImage: '/tiles/scrabble.png' },
   { slug: 'hangman', name: 'Hangman', href: '/games/hangman', tileColor: 'bg-sky-400', tileImage: '/tiles/hangman.png' },
 ]
+
+/** Games with a Daily mode: their streaks count daily puzzles won on consecutive days. */
+export const DAILY_GAMES: GameSlug[] = ['crossword', 'wordsearch', 'wordle', 'hangman']
+
+export function gameName(slug: GameSlug): string {
+  return GAMES.find((g) => g.slug === slug)?.name ?? slug
+}

@@ -7,7 +7,8 @@ import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
 import { isRealWord } from '@/lib/game/dictionary'
-import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
+import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
+import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
 
 const WORD_LENGTH = 5
@@ -127,7 +128,8 @@ function Wordle() {
   const [isValidating, setIsValidating] = useState(false)
   const [isLoadingWord, setIsLoadingWord] = useState(false)
   const [shakeRow, setShakeRow] = useState(false)
-  const [streak, setStreak] = useState<StreakData>(() => getStreak('wordle'))
+  const stats = useGameStats('wordle')
+  const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [confettiId, setConfettiId] = useState<number | null>(null)
 
   const hiddenInputRef = useRef<HTMLInputElement>(null)
@@ -141,6 +143,7 @@ function Wordle() {
 
   // ── Game flow ──────────────────────────────────────────
   function resetBoard() {
+    closeStats()
     setGuesses([])
     setCurrentGuess('')
     setStatus('playing')
@@ -170,10 +173,11 @@ function Wordle() {
     }
   }
 
-  function finishGame(won: boolean) {
+  function finishGame(won: boolean, guessCount: number) {
     setStatus(won ? 'won' : 'lost')
-    if (mode === 'daily') setStreak(recordDailyResult('wordle', won))
+    recordResult({ game: 'wordle', mode, won, guesses: guessCount })
     if (won) setConfettiId(Date.now())
+    showStats(won ? 2000 : 1200)
   }
 
   // ── Helpers ────────────────────────────────────────────
@@ -203,9 +207,9 @@ function Wordle() {
     setMessage('')
 
     if (currentGuess === target) {
-      finishGame(true)
+      finishGame(true, newGuesses.length)
     } else if (newGuesses.length === MAX_GUESSES) {
-      finishGame(false)
+      finishGame(false, newGuesses.length)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- finishGame only reads `mode`, listed here
   }, [currentGuess, guesses, target, status, isValidating, isLoadingWord, mode])
@@ -281,7 +285,10 @@ function Wordle() {
         />
         {confettiId !== null && <Confetti key={confettiId} />}
 
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white">Wordle</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Wordle</h1>
+          <StatsButton onClick={() => showStats()} />
+        </div>
 
         <div className="flex gap-2">
           <ModeToggle mode={mode} onChange={switchMode} />
@@ -297,7 +304,7 @@ function Wordle() {
         </div>
 
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
-          {mode === 'daily' && <p>🔥 Streak: {streak.count}</p>}
+          {mode === 'daily' && <p>🔥 Streak: {stats.currentStreak}</p>}
           <p>
             Guess {guesses.length + (status === 'playing' ? 1 : 0)} of {MAX_GUESSES}
           </p>
@@ -372,6 +379,27 @@ function Wordle() {
             </div>
           ))}
         </div>
+        <ResultModal
+          game="wordle"
+          open={statsOpen}
+          onClose={closeStats}
+          outcome={
+            status === 'won'
+              ? { tone: 'win', title: 'You got it! 🎉', message: `Solved in ${guesses.length}/${MAX_GUESSES}.` }
+              : status === 'lost'
+                ? { tone: 'loss', title: 'Out of guesses', message: `The word was ${target.toUpperCase()}.` }
+                : null
+          }
+          highlightGuess={status === 'won' ? guesses.length : null}
+          shareText={status !== 'playing' ? () => buildShareText(guesses, target, mode) : undefined}
+          playAgain={
+            status === 'playing'
+              ? null
+              : mode === 'practice'
+                ? { label: 'New word', onClick: () => loadPracticeWord(target) }
+                : { label: 'Play practice', onClick: () => switchMode('practice') }
+          }
+        />
       </div>
     </main>
   )
