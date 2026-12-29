@@ -6,7 +6,8 @@ import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
-import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
+import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
+import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
 
 const MAX_WRONG = 6
@@ -98,7 +99,8 @@ function Hangman() {
   const [hintsUsed, setHintsUsed] = useState(0)
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing')
   const [shake, setShake] = useState(false)
-  const [streak, setStreak] = useState<StreakData>(() => getStreak('hangman'))
+  const stats = useGameStats('hangman')
+  const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [burst, setBurst] = useState<Burst | null>(null)
   const hiddenInputRef = useRef<HTMLInputElement>(null)
 
@@ -114,6 +116,7 @@ function Hangman() {
   const livesLeft = MAX_WRONG - livesUsed
 
   function startRound(next: { word: string; category: string }) {
+    closeStats()
     setEntry(next)
     setGuessedLetters(new Set())
     setHintsUsed(0)
@@ -136,10 +139,17 @@ function Hangman() {
       const lost = !won && wrong + hints >= MAX_WRONG
       if (!won && !lost) return
       setStatus(won ? 'won' : 'lost')
-      if (mode === 'daily') setStreak(recordDailyResult('hangman', won))
+      recordResult({
+        game: 'hangman',
+        mode,
+        won,
+        score: won ? MAX_WRONG - (wrong + hints) : 0,
+        details: { category: entry.category, hints },
+      })
       setBurst({ id: Date.now(), emojis: won ? undefined : LOSS_EMOJIS })
+      showStats(won ? 2000 : 1200)
     },
-    [target, mode]
+    [target, mode, entry.category, showStats]
   )
 
   const guessLetter = useCallback(
@@ -198,7 +208,10 @@ function Hangman() {
         />
         {burst && <Confetti key={burst.id} emojis={burst.emojis} />}
 
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white">Hangman</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Hangman</h1>
+          <StatsButton onClick={() => showStats()} />
+        </div>
 
         <div className="flex gap-2 flex-wrap justify-center">
           <ModeToggle mode={mode} onChange={switchMode} />
@@ -222,7 +235,7 @@ function Hangman() {
         </div>
 
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
-          {mode === 'daily' && <p>🔥 Streak: {streak.count}</p>}
+          {mode === 'daily' && <p>🔥 Streak: {stats.currentStreak}</p>}
           <p>Category: {category}</p>
           <p className={dangerRatio >= 0.8 ? 'text-red-500 font-semibold' : ''}>{livesLeft} lives left</p>
         </div>
@@ -289,6 +302,26 @@ function Hangman() {
             ))}
           </div>
         </div>
+        <ResultModal
+          game="hangman"
+          open={statsOpen}
+          onClose={closeStats}
+          outcome={
+            status === 'won'
+              ? { tone: 'win', title: 'You saved them! 🎉', message: `${livesLeft} ${livesLeft === 1 ? 'life' : 'lives'} left.` }
+              : status === 'lost'
+                ? { tone: 'loss', title: 'Out of lives 💀', message: `The word was ${target.toUpperCase()}.` }
+                : null
+          }
+          shareText={status !== 'playing' ? shareText : undefined}
+          playAgain={
+            status === 'playing'
+              ? null
+              : mode === 'practice'
+                ? { label: 'New word', onClick: () => startRound(getRandomEntry(target)) }
+                : { label: 'Play practice', onClick: () => switchMode('practice') }
+          }
+        />
       </div>
     </main>
   )

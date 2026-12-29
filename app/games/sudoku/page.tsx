@@ -6,7 +6,8 @@ import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ShareButton from '@/components/game/ShareButton'
 import { formatTime } from '@/lib/game/format'
-import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
+import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
+import { recordResult, useGameStats } from '@/lib/stats'
 
 type Board = (number | null)[][]
 type NotesBoard = Set<number>[][]
@@ -179,10 +180,12 @@ function Sudoku() {
   const [isRunning, setIsRunning] = useState(true)
   const [status, setStatus] = useState<Status>('playing')
   const [invalidCells, setInvalidCells] = useState<Set<string>>(new Set())
-  const [streak, setStreak] = useState<StreakData>(() => getStreak('sudoku'))
+  const stats = useGameStats('sudoku')
+  const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [burst, setBurst] = useState<Burst | null>(null)
 
   const newGame = useCallback((diff: Difficulty) => {
+    closeStats()
     const { puzzle: p, solution: s } = generatePuzzle(diff)
     setPuzzle(p)
     setSolution(s)
@@ -195,12 +198,19 @@ function Sudoku() {
     setIsRunning(true)
     setStatus('playing')
     setInvalidCells(new Set())
-  }, [])
+  }, [closeStats])
 
-  function finishGame(won: boolean) {
+  function finishGame(won: boolean, mistakeCount: number) {
     setStatus(won ? 'won' : 'lost')
-    setStreak(recordDailyResult('sudoku', won))
+    recordResult({
+      game: 'sudoku',
+      mode: 'practice',
+      won,
+      durationSeconds: seconds,
+      details: { difficulty, mistakes: mistakeCount },
+    })
     setBurst({ id: Date.now(), emojis: won ? undefined : LOSS_EMOJIS })
+    showStats(won ? 2000 : 1200)
   }
 
   useEffect(() => {
@@ -271,10 +281,10 @@ function Sudoku() {
       const newMistakes = mistakes + 1
       setMistakes(newMistakes)
       if (newMistakes >= MAX_MISTAKES) {
-        finishGame(false)
+        finishGame(false, newMistakes)
       }
     } else if (checkComplete(newBoard)) {
-      finishGame(true)
+      finishGame(true, mistakes)
     }
   }
 
@@ -322,7 +332,7 @@ function Sudoku() {
     })
 
     if (checkComplete(newBoard)) {
-      finishGame(true)
+      finishGame(true, mistakes)
     }
   }
 
@@ -375,7 +385,10 @@ function Sudoku() {
         {burst && <Confetti key={burst.id} emojis={burst.emojis} />}
 
         <div className="w-full flex items-center justify-between">
+        <div className="flex items-center gap-2">
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">🔢 Sudoku</h1>
+          <StatsButton onClick={() => showStats()} />
+        </div>
           <div className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
             <span className="font-mono">{formatTime(seconds)}</span>
             <span className={mistakes >= MAX_MISTAKES - 1 ? 'text-red-500 font-semibold' : 'text-red-500'}>
@@ -384,7 +397,7 @@ function Sudoku() {
           </div>
         </div>
 
-        <p className="text-sm text-gray-500 dark:text-gray-400">🔥 Daily streak: {streak.count}</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">🔥 Streak: {stats.currentStreak} {stats.currentStreak === 1 ? 'day' : 'days'}</p>
 
         <div className="w-full flex flex-wrap items-center gap-2">
           {(['easy', 'medium', 'hard', 'expert'] as Difficulty[]).map((d) => (
@@ -522,6 +535,20 @@ function Sudoku() {
             </button>
           ))}
         </div>
+        <ResultModal
+          game="sudoku"
+          open={statsOpen}
+          onClose={closeStats}
+          outcome={
+            status === 'won'
+              ? { tone: 'win', title: 'Solved! 🎉', message: `${formatTime(seconds)} on ${difficulty}, ${mistakes} mistake${mistakes === 1 ? '' : 's'}.` }
+              : status === 'lost'
+                ? { tone: 'loss', title: 'Out of chances 💀', message: `${MAX_MISTAKES} mistakes reached.` }
+                : null
+          }
+          shareText={status !== 'playing' ? shareText : undefined}
+          playAgain={status !== 'playing' ? { label: 'New game', onClick: () => newGame(difficulty) } : null}
+        />
       </div>
     </main>
   )

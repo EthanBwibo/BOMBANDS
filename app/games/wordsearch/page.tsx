@@ -7,7 +7,8 @@ import Confetti from '@/components/game/Confetti'
 import ModeToggle, { type GameMode } from '@/components/game/ModeToggle'
 import ShareButton from '@/components/game/ShareButton'
 import { formatTime } from '@/lib/game/format'
-import { getStreak, recordDailyResult, type StreakData } from '@/lib/game/streak'
+import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
+import { recordResult, useGameStats } from '@/lib/stats'
 import { useDailySeed } from '@/lib/game/useDailySeed'
 
 type Puzzle = {
@@ -148,13 +149,15 @@ function WordSearch() {
   const [foundCells, setFoundCells] = useState<Set<string>>(new Set())
   const [shakeCell, setShakeCell] = useState<Cell | null>(null)
   const [status, setStatus] = useState<'playing' | 'won'>('playing')
-  const [streak, setStreak] = useState<StreakData>(() => getStreak('wordsearch'))
+  const stats = useGameStats('wordsearch')
+  const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [confettiId, setConfettiId] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [bestTime, setBestTime] = useState<number | null>(() => getBestTime(puzzle.theme))
   const gridRef = useRef<HTMLDivElement>(null)
 
   function startPuzzle(next: Puzzle) {
+    closeStats()
     setPuzzle(next)
     setBestTime(getBestTime(next.theme))
     setStart(null)
@@ -202,7 +205,8 @@ function WordSearch() {
         setFoundWords(nextFound)
         if (nextFound.size === puzzle.words.length) {
           setStatus('won')
-          if (mode === 'daily') setStreak(recordDailyResult('wordsearch', true))
+          recordResult({ game: 'wordsearch', mode, won: true, durationSeconds: elapsed, details: { theme: puzzle.theme } })
+          showStats(2000)
           setBestTime(maybeUpdateBestTime(puzzle.theme, elapsed))
           setConfettiId(Date.now())
         }
@@ -218,7 +222,7 @@ function WordSearch() {
       setStart(null)
       setDragEnd(null)
     },
-    [puzzle, foundWords, mode, elapsed]
+    [puzzle, foundWords, mode, elapsed, showStats]
   )
 
   const handlePointerDown = useCallback(
@@ -283,7 +287,10 @@ function WordSearch() {
       <div className="w-full max-w-lg flex flex-col items-center gap-4 sm:gap-6 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
         {confettiId !== null && <Confetti key={confettiId} />}
 
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white">Word Search</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Word Search</h1>
+          <StatsButton onClick={() => showStats()} />
+        </div>
 
         <div className="flex gap-2 flex-wrap justify-center">
           <ModeToggle mode={mode} onChange={switchMode} />
@@ -298,7 +305,7 @@ function WordSearch() {
         </div>
 
         <div className="flex flex-col items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
-          {mode === 'daily' && <p>🔥 Streak: {streak.count}</p>}
+          {mode === 'daily' && <p>🔥 Streak: {stats.currentStreak}</p>}
           <p>Theme: {puzzle.theme}</p>
           <p>
             ⏱ {formatTime(elapsed)}
@@ -369,6 +376,20 @@ function WordSearch() {
             <ShareButton getText={shareText} />
           </>
         )}
+        <ResultModal
+          game="wordsearch"
+          open={statsOpen}
+          onClose={closeStats}
+          outcome={status === 'won' ? { tone: 'win', title: 'All found! 🎉', message: `${puzzle.theme} in ${formatTime(elapsed)}.` } : null}
+          shareText={status === 'won' ? shareText : undefined}
+          playAgain={
+            status !== 'won'
+              ? null
+              : mode === 'practice'
+                ? { label: 'New puzzle', onClick: () => startPuzzle(getRandomPuzzle(puzzle)) }
+                : { label: 'Play practice', onClick: () => switchMode('practice') }
+          }
+        />
       </div>
     </main>
   )

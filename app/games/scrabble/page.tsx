@@ -5,7 +5,9 @@ import { siteUrl } from '@/lib/basePath'
 import ClientOnly from '@/components/game/ClientOnly'
 import Confetti from '@/components/game/Confetti'
 import ShareButton from '@/components/game/ShareButton'
+import ResultModal, { StatsButton, useResultModal } from '@/components/game/ResultModal'
 import { isRealWord } from '@/lib/game/dictionary'
+import { recordResult } from '@/lib/stats'
 
 const BOARD_SIZE = 11
 const RACK_SIZE = 7
@@ -106,6 +108,9 @@ function Scrabble() {
   const [isValidating, setIsValidating] = useState(false)
   const [bestScore, setBestScore] = useState(getBestScore)
   const [confettiId, setConfettiId] = useState<number | null>(null)
+  // Score of the round that just ended, shown in the result modal.
+  const [finishedScore, setFinishedScore] = useState<number | null>(null)
+  const { open: statsOpen, show: showStats, close: closeStats } = useResultModal()
   const [lastWord, setLastWord] = useState<{ words: string[]; points: number } | null>(null)
   const usedRackIndices = new Set(pendingTiles.map((t) => t.rackIndex))
 
@@ -295,6 +300,12 @@ function Scrabble() {
   }
 
   function newRound() {
+    // Scrabble rounds have no natural end yet (#5), so a round counts when the player starts the next one.
+    if (totalScore > 0) {
+      recordResult({ game: 'scrabble', mode: 'practice', won: true, score: totalScore })
+      setFinishedScore(totalScore)
+      showStats()
+    }
     setBoard(Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null)))
     setRack(drawTiles(RACK_SIZE))
     setTotalScore(0)
@@ -304,7 +315,8 @@ function Scrabble() {
   }
 
   function shareText() {
-    return `BOMBANDS Scrabble — Scored ${totalScore} points! 🔤\nPlay: ${siteUrl('/games/scrabble')}`
+    const points = statsOpen && finishedScore !== null ? finishedScore : totalScore
+    return `BOMBANDS Scrabble — Scored ${points} points! 🔤\nPlay: ${siteUrl('/games/scrabble')}`
   }
 
   return (
@@ -312,7 +324,10 @@ function Scrabble() {
       <div className="w-full max-w-2xl flex flex-col items-center gap-4 border border-gray-300 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-black/40 p-4 sm:p-8 shadow-lg">
         {confettiId !== null && <Confetti key={confettiId} durationMs={4000} />}
 
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white">Scrabble</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Scrabble</h1>
+          <StatsButton onClick={() => { setFinishedScore(null); showStats() }} />
+        </div>
 
         <div className="flex items-center gap-4 text-sm text-gray-600 dark:text-gray-400">
           <p>Score: <span className="font-bold text-gray-900 dark:text-white">{totalScore}</span></p>
@@ -434,6 +449,13 @@ function Scrabble() {
         <p className="text-xs text-gray-400 dark:text-gray-600">
           Tap a tile, then a board square. Double-click a placed tile to undo just that one. Every word your tiles form (main + crossing) must be valid.
         </p>
+        <ResultModal
+          game="scrabble"
+          open={statsOpen}
+          onClose={closeStats}
+          outcome={finishedScore !== null ? { tone: 'neutral', title: `Round over: ${finishedScore} points` } : null}
+          shareText={finishedScore !== null ? shareText : undefined}
+        />
       </div>
     </main>
   )
