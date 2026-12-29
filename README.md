@@ -31,7 +31,7 @@ cd BOMBANDS
 npm install
 ```
 
-Create `.env.local` in the project root with your Supabase credentials:
+Copy `.env.example` to `.env.local` in the project root and fill in your Supabase credentials:
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=your-url
