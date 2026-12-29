@@ -401,7 +401,13 @@ function Crossword() {
 
   function handleInput(r: number, c: number, raw: string) {
     if (status !== 'playing' || isPaused) return
-    const v = raw.toUpperCase().replace(/[^A-Z]/, '')
+    // Typing into a filled square replaces its letter, wherever the caret was.
+    const old = userGrid[r]?.[c] ?? ''
+    const letters = raw.toUpperCase().replace(/[^A-Z]/g, '')
+    const typed = letters.length > 1 && old
+      ? (letters.startsWith(old) ? letters.slice(old.length) : letters.slice(0, letters.length - old.length))
+      : letters
+    const v = typed.slice(-1)
     const next = userGrid.map((row) => [...row])
     next[r][c] = v || null
     updateGrid(next)
@@ -662,7 +668,7 @@ function Crossword() {
                     )}
                     <input
                       data-cell={`${r}-${c}`}
-                      maxLength={1}
+                      maxLength={2}
                       value={userGrid[r]?.[c] ?? ''}
                       onChange={onCellChange}
                       onKeyDown={onCellKeyDown}
