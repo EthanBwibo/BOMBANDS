@@ -161,7 +161,14 @@ The query returns no rows: row-level security only lets players read their own r
 it works, open **Actions → Supabase keep-alive → Run workflow**.
 
 GitHub turns off scheduled workflows in a repository with no activity for 60 days, and emails
-before it does. Any push keeps it going, or re-enable the workflow from the Actions tab.
+before it does. Any push keeps it going, such as merging one of the monthly Dependabot PRs below.
+If it does get turned off, re-enable it from the Actions tab.
+
+### Dependency updates
+
+[Dependabot](.github/dependabot.yml) opens update PRs once a month. npm minor and patch updates
+come together in one PR, and each major update comes in its own. GitHub Actions updates come in a
+single PR. CI and the Vercel preview run on each PR, so a green check means the site still builds.
 
 ## Team
 
