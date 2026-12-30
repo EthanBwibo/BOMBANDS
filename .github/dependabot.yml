@@ -8,6 +8,11 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: deps
+    ignore:
+      # CI builds on Node 22 (.github/workflows/ci.yml), so keep the Node types on 22.x.
+      # Raise this limit when the Node version there goes up.
+      - dependency-name: '@types/node'
+        versions: ['>=23']
     groups:
       # Minor and patch updates together in one PR. Major updates come one per PR,
       # since they are the ones that can need code changes.
